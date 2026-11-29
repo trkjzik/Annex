@@ -3,6 +3,8 @@
 ## 0.6.5
 - Chat info: version and Monitor 2 state at login, a hint which tool to run when the window
   is not stretched yet, and a short "second monitor ready" when it is (each once).
+- Annex-Span.bat can be started before the game: it waits for WoW and for entering the world,
+  login and character select stay on one monitor.
 
 ## 0.6.4
 - Login screen and character select stay on the main monitor: Annex switches the game to
