@@ -9,7 +9,8 @@
                   your account or the network.
 
   Usage (the game must be in "Windowed" display mode):
-     Annex-Span.bat                 stretch WoW now (waits up to 3 minutes for the game)
+     Annex-Span.bat                 stretch WoW - start it before or after the game; it waits
+                                    for WoW and for you to enter the world
      Annex-Span.bat -Restore        normal 1280x720 window with border
      Annex-AutoSpan-On.bat          start automatically with Windows and stretch WoW
                                     every time it opens in a normal window
@@ -155,6 +156,9 @@ if ($Watch) {
 }
 
 # ---- one-time mode -------------------------------------------------------
+# Can be started before the game: it waits for WoW, then - while the game shows
+# login / character select on one monitor - waits until you enter the world
+# (Annex then switches the game to a normal window) and only then stretches it.
 $hwnd = [IntPtr]::Zero
 for ($i = 0; $i -lt 90 -and $hwnd -eq [IntPtr]::Zero; $i++) {
     $hwnd = Get-WowWindow
@@ -168,6 +172,35 @@ if ($hwnd -eq [IntPtr]::Zero) {
     exit 1
 }
 Start-Sleep -Seconds 1
+
+if (-not $Restore) {
+    $u0 = Get-Union
+    $r0 = New-Object AnnexWin+RECT
+    [void][AnnexWin]::GetWindowRect($hwnd, [ref]$r0)
+    if ($r0.Left -eq $u0.X -and $r0.Top -eq $u0.Y -and ($r0.Right - $r0.Left) -eq $u0.W -and ($r0.Bottom - $r0.Top) -eq $u0.H) {
+        Write-Host "The WoW window already covers both monitors - nothing to do." -ForegroundColor Green
+        exit 0
+    }
+    $waited = $false
+    for ($i = 0; $i -lt 600; $i++) {             # up to 20 minutes
+        $h = Get-WowWindow
+        if ($h -eq [IntPtr]::Zero) { Write-Host "WoW was closed." -ForegroundColor Yellow; exit 1 }
+        $hwnd = $h
+        if (Test-NeedsSpan $hwnd) {
+            if ($waited) { Start-Sleep -Seconds 2 }   # let the game finish switching to a window
+            if (Test-NeedsSpan $hwnd) { break }
+        }
+        if (-not $waited) {
+            Write-Host "Waiting until you enter the world (login and character select stay on one monitor)..."
+            $waited = $true
+        }
+        Start-Sleep -Seconds 2
+    }
+    if (-not (Test-NeedsSpan $hwnd)) {
+        Write-Host "Timed out - run Annex-Span.bat again once you are in the world." -ForegroundColor Yellow
+        exit 1
+    }
+}
 
 if ($Restore) {
     $style = [AnnexWin]::GetWindowLong($hwnd, $GWL_STYLE)

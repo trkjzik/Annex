@@ -11,10 +11,10 @@ AUTOMATIC (recommended)
   Annex-AutoSpan-Off.bat  - turns that off and stops it.
 
 BY HAND
-  Annex-Span.bat          - run it once you are in the world (Annex switches the game to a
-                            window when you enter it - the screen blinks once).
-                            Stretches WoW (waits up to 3 minutes for the game) and
-                            print the values to enter in /annex.
+  Annex-Span.bat          - start it before or after the game. It waits for WoW, leaves
+                            login and character select alone, and stretches the window
+                            once you are in the world (the screen blinks once there) and
+                            also prints the values to enter in /annex.
   Annex-Span.bat -Restore - normal 1280x720 window with border.
 
 Note: it acts on every World of Warcraft window ("Wow*"), also other WoW versions
