@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.8.0
+- More windows from the bottom bar: Professions (book), Guild & Communities, Group Finder, Collections -
+  each can go to monitor 1 or 2 with its own size (default: main monitor).
+- "Key" column in settings: tick the windows the Open / close key opens.
+- Logout goes back to one monitor again (0.7.0's /reload fix took some logouts for a reload);
+  `/annex debug` shows how the game was last left.
+
+## 0.7.0
+- Esc never closes Annex windows (out of combat): it closes other windows (vendor, trainer, quest log...)
+  through their own close buttons, else clears the target, else does nothing - Esc twice quickly opens
+  the game menu. Combat, casting, popups, game menu and settings: Esc as usual. Can be turned off.
+- Open / close key: one key (Game menu > Options > Keybindings > Annex, or macro `/click AnnexRestoreButton`)
+  opens the windows Esc or a vendor closed - or closes them when they are open (map, character, bags, spellbook/talents, quest log),
+  back where they were. It presses the game's own micro-menu
+  buttons through a secure button - Annex still never opens or closes windows itself.
+- Tooltips (and compare tooltips) of windows on the second monitor stay on that monitor,
+  moved to the other side of the item rather than over it.
+- The collapsed raid manager no longer shows on the other monitor.
+- `/reload` no longer drops the game back to one monitor (it was taken for a logout), so
+  Annex-Span.bat does not have to be run again after it.
+- Esc check skips Blizzard's forbidden frames (the shop) - it stopped the Esc part with an error.
+- `/annex restore`, `/annex strays`, `/annex click <window> <button>` for diagnosis.
+
 ## 0.6.6
 - Annex-Span.bat can be started before the game: it waits for WoW and for entering the world,
   login and character select stay on one monitor.

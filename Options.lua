@@ -218,14 +218,21 @@ local function Build()
     cBtn:SetPoint("TOPLEFT", 18, y - 78)
     local cSplit = CheckBox(body, "SPLITWORLD", function() return db.splitInWorld end, function(v) db.splitInWorld = v end)
     cSplit:SetPoint("TOPLEFT", 18, y - 104)
+    local cTips = CheckBox(body, "FITTIPS", function() return db.fitTooltips end, function(v) db.fitTooltips = v end)
+    cTips:SetPoint("TOPLEFT", 18, y - 130)
+    local cTuck = CheckBox(body, "TUCKSTRAYS", function() return db.tuckStrays end, function(v) db.tuckStrays = v end)
+    cTuck:SetPoint("TOPLEFT", 18, y - 156)
+    local cEsc = CheckBox(body, "ESCKEEP", function() return db.escKeep end, function(v) db.escKeep = v end)
+    cEsc:SetPoint("TOPLEFT", 18, y - 182)
 
     -- Windows: monitor + size ----------------------------------------------
-    local h2 = Text(body, fHead, "PANELS"); h2:SetPoint("TOPLEFT", 16, y - 140)
-    local hm = Text(body, fSmall, "MONITOR"); hm:SetPoint("TOPLEFT", 180, y - 142)
-    local hs = Text(body, fSmall, "SCALE"); hs:SetPoint("TOPLEFT", 340, y - 142)
+    local h2 = Text(body, fHead, "PANELS"); h2:SetPoint("TOPLEFT", 16, y - 218)
+    local hm = Text(body, fSmall, "MONITOR"); hm:SetPoint("TOPLEFT", 180, y - 220)
+    local hs = Text(body, fSmall, "SCALE"); hs:SetPoint("TOPLEFT", 340, y - 220)
+    local hk = Text(body, fSmall, "KEYCOL"); hk:SetPoint("TOPLEFT", 434, y - 220)
     for i, p in ipairs(ns.PANELS) do
         local key = p.key
-        local ry = y - 162 - (i - 1) * 25
+        local ry = y - 240 - (i - 1) * 23
         local name = Text(body, fNormal, "P_" .. key)
         name:SetPoint("TOPLEFT", 26, ry - 5)
         -- 1 = main (left to its owner), 2 = second (Annex places it)
@@ -252,12 +259,31 @@ local function Build()
         end)
         plus:SetPoint("LEFT", pct, "RIGHT", 2, 0)
         end
+        -- opened by the Open / close key (windows from the bottom bar only)
+        local tk = ns.TRACK and ns.TRACK[key]
+        if tk then
+            local c = CreateFrame("CheckButton", nil, body, "UICheckButtonTemplate")
+            c:SetSize(22, 22)
+            if c.Text then c.Text:SetText("") end
+            c:SetPoint("TOPLEFT", 440, ry)
+            c:SetScript("OnClick", ns.Safe("settings", function(self)
+                db.keyOpen[tk] = self:GetChecked() and true or false
+                ns.RefreshOptions()
+            end))
+            c:SetScript("OnEnter", function(self)
+                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+                GameTooltip:SetText(L.KEYTIP, 1, 1, 1, 1, true)
+                GameTooltip:Show()
+            end)
+            c:SetScript("OnLeave", function() GameTooltip:Hide() end)
+            OnRefresh(function() c:SetChecked(db.keyOpen[tk] and true or false) end)
+        end
     end
-    local rowsEnd = y - 162 - #ns.PANELS * 25
+    local rowsEnd = y - 240 - #ns.PANELS * 23
 
     local omNote = Text(body, fSmall)
     omNote:SetPoint("TOPLEFT", 16, rowsEnd - 4)
-    omNote:SetWidth(428)
+    omNote:SetWidth(468)
     omNote:SetWordWrap(true)
     OnRefresh(function()
         omNote:SetText((db.panels.map and ns:Skipped("map")) and ("|cffffaa00" .. L.BY_OPENMAP .. "|r") or "")
@@ -273,10 +299,15 @@ local function Build()
 
     local hint = Text(body, fSmall, "HINT")
     hint:SetPoint("TOPLEFT", 16, rowsEnd - 66)
-    hint:SetWidth(428)
+    hint:SetWidth(468)
     hint:SetWordWrap(true)
 
-    local BODY_H = -(rowsEnd - 66) + 70
+    local rhint = Text(body, fSmall, "RESTOREHINT")
+    rhint:SetPoint("TOPLEFT", 16, rowsEnd - 136)
+    rhint:SetWidth(468)
+    rhint:SetWordWrap(true)
+
+    local BODY_H = -(rowsEnd - 136) + 80
 
     -- Language -----------------------------------------------------------
     local tLang = Text(frame, fNormal, "LANGUAGE"); tLang:SetPoint("BOTTOMLEFT", 18, 20)
@@ -298,7 +329,7 @@ local function Build()
             body:SetPoint("TOPLEFT", 0, -98)
         end
         body:SetHeight(BODY_H)
-        frame:SetSize(460, (ns.monOpen and (92 + MON_H) or 98) + BODY_H + 50)
+        frame:SetSize(500, (ns.monOpen and (92 + MON_H) or 98) + BODY_H + 50)
         ns.RefreshOptions()
     end
 

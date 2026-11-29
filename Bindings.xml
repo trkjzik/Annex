@@ -1,0 +1,3 @@
+<Bindings>
+	<Binding name="CLICK AnnexRestoreButton:LeftButton" category="Annex"/>
+</Bindings>

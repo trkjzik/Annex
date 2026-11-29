@@ -1,10 +1,10 @@
 ## Interface: 16001
-## Title: Annex |cff9d9d9d0.6.6|r
+## Title: Annex |cff9d9d9d0.8.0|r
 ## Notes: Second monitor workspace for WoW Forever - game on your main monitor; map, character, bags, chat and Questie on the second one.
 ## X-Website: https://github.com/trkjzik/Annex
 ## X-License: MIT
 ## Author: trokajzik
-## Version: 0.6.6
+## Version: 0.8.0
 ## SavedVariables: AnnexDB
 ## IconTexture: Interface\AddOns\Annex\Media\AnnexIcon
 ## AddonCompartmentFunc: Annex_OnCompartmentClick

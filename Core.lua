@@ -64,15 +64,23 @@ ns.defaults = {
     background = true,      -- dark WoW backdrop on the second monitor
     charButton = true,      -- Monitor 2 on/off button in the character window
     splitInWorld = true,    -- login / character select on the main monitor, split after entering the world
+    fitTooltips = true,     -- tooltips of windows on the second monitor stay on that monitor
+    tuckStrays = true,      -- hide the part of the raid manager that slides out onto the other monitor
+    escKeep    = true,      -- Esc closes the other windows first, Annex windows stay
+    clicks     = {},        -- own button per restore entry: /annex click <window> <ButtonName>
     firstRun   = true,
     panels = {
         map = true, character = true, professions = true, bags = true, questie = true,
         chat = true, questlog = false, spellbook = false, talents = true, minimap = false,
+        profbook = false, guild = false, groupfinder = false, collections = false,
     },
     scale = {
         map = 0.8, character = 1, professions = 1, bags = 1, questie = 1,
         questlog = 1, spellbook = 1, talents = 1, minimap = 1, chat = 1,
+        profbook = 1, guild = 1, groupfinder = 1, collections = 1,
     },
+    -- windows the Open / close key opens (from the bottom bar; on the second monitor)
+    keyOpen = { map = true, character = true, bags = true },
     -- top-left position of each window inside the second monitor, in pixels
     pos = {
         map         = { x = 20,   y = 20  },
@@ -85,6 +93,10 @@ ns.defaults = {
         talents     = { x = 600,  y = 300 },
         minimap     = { x = 1700, y = 850 },
         chat        = { x = 40,   y = 760 },
+        profbook    = { x = 300,  y = 100 },
+        guild       = { x = 60,   y = 120 },
+        groupfinder = { x = 400,  y = 160 },
+        collections = { x = 700,  y = 200 },
     },
 }
 
@@ -103,6 +115,10 @@ ns.PANELS = {
     { key = "spellbook",   names = { "PlayerSpellsFrame", "SpellBookFrame" },  strip = true },
     { key = "talents",     names = { "PlayerTalentFrame", "ClassTalentFrame", "TalentFrame", "PlayerSpellsFrame" }, strip = true },
     { key = "minimap",     names = { "MinimapCluster" },                       pinned = true },
+    { key = "profbook",    names = { "ProfessionsBookFrame" },                 strip = true },
+    { key = "guild",       names = { "CommunitiesFrame", "GuildFrame" },       strip = true },
+    { key = "groupfinder", names = { "PVEFrame" },                             strip = true },
+    { key = "collections", names = { "CollectionsJournal" },                   strip = true },
 }
 ns.PANELBYKEY = {}
 for _, p in ipairs(ns.PANELS) do ns.PANELBYKEY[p.key] = p end
@@ -664,9 +680,11 @@ local function HookFrame(f, key, pinned)
     if not f or hookedFrames[f] then return end
     hookedFrames[f] = true
     HS(f, "OnShow", function()
+        ns:NoteShow(key)
         ns:Reanchor(key)
         After(0, function() ns:Reanchor(key) end)
     end)
+    HS(f, "OnHide", function() ns:NoteHide(key) end)
     if pinned then
         -- the owner (Questie, Edit Mode) re-places this frame often: follow right after
         SafeHook(f, "SetPoint", function()
@@ -718,11 +736,601 @@ function ns:HookGlobals()
             end
         end
     end
+    -- Esc / a vendor window closing other windows: remember that it was the game, not you
+    for _, fname in ipairs({ "CloseAllWindows", "CloseSpecialWindows", "ToggleGameMenu", "ShowUIPanel" }) do
+        if type(_G[fname]) == "function" then
+            SafeHook(fname, function() ns.forceStamp = GetTime() end)
+        end
+    end
+    self:HookTooltips()
+    self:HookStrays()
+    C_Timer.NewTicker(0.5, Safe("strays", function() ns:TuckStrays() end))
+    C_Timer.NewTicker(0.1, Safe("esc", function() ns:UpdateEsc() end))
     -- Edit Mode open = layout unlocked
     if EditModeManagerFrame then
         HS(EditModeManagerFrame, "OnShow", function() ns:SetUnlocked(true) end)
         HS(EditModeManagerFrame, "OnHide", function() ns:SetUnlocked(false) end)
     end
+end
+
+
+------------------------------------------------------------------------
+-- Restore key. Esc, or a vendor window, closes windows that Annex keeps on
+-- the second monitor; the game's own panel code does that and Annex must not
+-- touch it (OpenMap tried and tainted it). So instead of preventing it, one key
+-- opens everything again where you had it. The key press runs a SECURE button
+-- that clicks the game's own micro-menu buttons - Annex code never opens a window.
+-- Bind it in Game menu > Options > Keybindings > Annex, or use the macro
+-- /click AnnexRestoreButton
+------------------------------------------------------------------------
+local TRACK    = { map = "map", character = "character", bags = "bags",
+                   questlog = "questlog", spellbook = "spells", talents = "spells",
+                   profbook = "profbook", guild = "guild", groupfinder = "groupfinder",
+                   collections = "collections" }
+local PANEL_OF = { map = "map", character = "character", bags = "bags",
+                   questlog = "questlog", spells = "spellbook",
+                   profbook = "profbook", guild = "guild", groupfinder = "groupfinder",
+                   collections = "collections" }
+ns.TRACK = TRACK
+-- order = order of opening; first existing button of cands wins
+ns.RESTORE = {
+    { key = "map",         cands = { "WorldMapMicroButton", "MiniMapWorldMapButton", "QuestLogMicroButton" } },
+    { key = "character",   cands = { "CharacterMicroButton" } },
+    { key = "spells",      cands = { "PlayerSpellsMicroButton", "SpellbookMicroButton", "TalentMicroButton" } },
+    { key = "questlog",    cands = { "QuestLogMicroButton" } },
+    { key = "profbook",    cands = { "ProfessionMicroButton" } },
+    { key = "guild",       cands = { "GuildMicroButton", "SocialsMicroButton" } },
+    { key = "groupfinder", cands = { "LFDMicroButton", "LFGMicroButton" } },
+    { key = "collections", cands = { "CollectionsMicroButton" } },
+    { key = "bags",        cands = { "MainMenuBarBackpackButton" } },
+}
+ns.wanted = {}
+ns.defaultWanted = { map = true, character = true, bags = true }
+
+function ns:RestoreEnabled(tk)
+    if not self.active then return false end
+    if tk == "spells" then return self.db.panels.spellbook or self.db.panels.talents end
+    return self.db.panels[PANEL_OF[tk]]
+end
+
+function ns:RestoreShown(tk)
+    if tk == "bags" then
+        local c = _G.ContainerFrameCombinedBags
+        if c and c:IsShown() then return true end
+        for i = 1, 13 do
+            local f = _G["ContainerFrame" .. i]
+            if f and f:IsShown() then return true end
+        end
+        return false
+    end
+    local f = self:GetPanelFrame(PANEL_OF[tk])
+    return f and f:IsShown() or false
+end
+
+function ns:NoteShow(key)
+    local tk = TRACK[key]
+    if tk and self.db and self:RestoreEnabled(tk) then self.wanted[tk] = true end
+end
+
+-- A window that hides together with others, or right after Esc / a vendor opening,
+-- was closed by the game: it stays on the "wanted" list. Closed by you: it goes off it.
+function ns:NoteHide(key)
+    local tk = TRACK[key]
+    if not tk then return end
+    local batch = self.hideBatch
+    if not batch then
+        batch = { t = GetTime() }
+        self.hideBatch = batch
+        After(0, function()
+            ns.hideBatch = nil
+            local n = 0
+            for k in pairs(batch) do if k ~= "t" then n = n + 1 end end
+            local forced = n >= 2 or abs((ns.forceStamp or -10) - batch.t) < 0.1
+            if forced then return end
+            for k in pairs(batch) do
+                if k ~= "t" and not ns:RestoreShown(k) then ns.wanted[k] = nil end
+            end
+        end)
+    end
+    batch[tk] = true
+end
+
+function ns:ResolveButton(r)
+    local own = self.db.clicks and self.db.clicks[r.key]
+    local list = own and { own } or r.cands
+    for _, name in ipairs(list) do
+        local f = _G[name]
+        if type(f) == "table" and type(f.Click) == "function" then return name end
+    end
+end
+
+-- the frames of one restore entry that are open right now
+function ns:RestoreFrames(tk)
+    local out = {}
+    if tk == "bags" then
+        local c = _G.ContainerFrameCombinedBags
+        if c and c:IsShown() then out[1] = c end
+        for i = 1, 13 do
+            local f = _G["ContainerFrame" .. i]
+            if f and f:IsShown() then out[#out + 1] = f end
+        end
+    else
+        local f = self:GetPanelFrame(PANEL_OF[tk])
+        if f and f:IsShown() then out[1] = f end
+    end
+    return out
+end
+
+-- is this frame open? Forbidden frames (the shop, Blizzard's secure UI) are never ours to read
+local function IsUp(f)
+    if type(f) ~= "table" then return false end
+    local okF, forbidden = pcall(function() return f.IsForbidden and f:IsForbidden() end)
+    if not okF or forbidden then return false end
+    local ok, shown = pcall(f.IsShown, f)
+    return ok and shown and true or false
+end
+ns.IsUp = IsUp
+
+-- a window's own close button (clicking it is the game closing its window)
+local function CloseButtonOf(f)
+    if not IsUp(f) then return end
+    local c = f.CloseButton or (f.BorderFrame and f.BorderFrame.CloseButton)
+    local name = f.GetName and f:GetName()
+    if not c and name then c = _G[name .. "CloseButton"] end
+    if IsUp(c) and c.Click and c:IsVisible() then return c end
+end
+
+local function KeyDownMode()
+    return GetCVarBool and GetCVarBool("ActionButtonUseKeyDown") or false
+end
+
+-- Our own secure buttons that click a given button. A macro line "/click AnnexProxyR1"
+-- runs the click from the secure key press, so the game's own close code stays untainted.
+local function MakeProxies(prefix, n)
+    local list = {}
+    for i = 1, n do
+        local b = CreateFrame("Button", prefix .. i, UIParent, "SecureActionButtonTemplate")
+        b:SetSize(1, 1)
+        b:SetPoint("TOPLEFT", UIParent, "TOPLEFT", -10, 10)
+        b:RegisterForClicks("AnyUp", "AnyDown")
+        b:SetAttribute("type", "click")
+        list[i] = b
+    end
+    return list
+end
+
+-- macro lines that click these buttons (a named button directly, others through a proxy)
+local function ClickLines(buttons, proxies, lines)
+    local used, suffix = 0, KeyDownMode() and " LeftButton 1" or ""
+    for _, btn in ipairs(buttons) do
+        local name = btn.GetName and btn:GetName()
+        if name and _G[name] == btn then
+            lines[#lines + 1] = "/click " .. name
+        elseif used < #proxies then
+            used = used + 1
+            proxies[used]:SetAttribute("clickbutton", btn)
+            lines[#lines + 1] = "/click " .. proxies[used]:GetName() .. suffix
+        end
+    end
+    return lines
+end
+
+-- One key press may reach the button twice (key down and key up). The macro must run
+-- exactly once: the first event that really changes the windows ends the press.
+local function SecureMacroButton(name, build, sig)
+    local b = CreateFrame("Button", name, UIParent, "SecureActionButtonTemplate")
+    b:SetSize(1, 1)
+    b:SetPoint("TOPLEFT", UIParent, "TOPLEFT", -10, 10)
+    b:RegisterForClicks("AnyUp", "AnyDown")
+    b:SetAttribute("type", "macro")
+    b:SetAttribute("macrotext", "")
+    b:SetScript("PreClick", Safe(name, function(self)
+        if InCombatLockdown() then return end
+        local now, pnd = GetTime(), self.pending
+        if not (pnd and now - pnd.t < 0.4) then
+            pnd = { t = now, text = build() or "" }
+            self.pending = pnd
+        end
+        pnd.sig = sig()
+        self:SetAttribute("macrotext", pnd.done and "" or pnd.text)
+    end))
+    b:SetScript("PostClick", Safe(name, function(self)
+        if InCombatLockdown() then return end
+        local pnd = self.pending
+        if pnd and not pnd.done and sig() ~= pnd.sig then pnd.done = true end
+        self:SetAttribute("macrotext", "")
+    end))
+    return b
+end
+
+------------------------------------------------------------------------
+-- Toggle key: windows of Annex open -> close them (and remember them);
+-- none open -> open the remembered ones (micro-menu buttons, as the game does).
+------------------------------------------------------------------------
+function ns:ToggleSig()
+    local t = {}
+    for _, r in ipairs(self.RESTORE) do t[#t + 1] = self:RestoreShown(r.key) and "1" or "0" end
+    return table.concat(t)
+end
+
+function ns:BuildToggle()
+    ns.forceStamp = GetTime()            -- what closes now is closed by the key, not by you
+    local open = {}
+    for _, r in ipairs(self.RESTORE) do
+        if self:RestoreEnabled(r.key) and self:RestoreShown(r.key) then open[#open + 1] = r end
+    end
+    local lines, names = {}, {}
+    if #open > 0 then
+        -- close: remember exactly these for the next press
+        wipe(self.wanted)
+        local buttons, seen = {}, {}
+        for _, r in ipairs(open) do
+            self.wanted[r.key] = true
+            names[#names + 1] = L[r.key == "spells" and "P_spellbook" or ("P_" .. r.key)]
+            local all = true
+            for _, f in ipairs(self:RestoreFrames(r.key)) do
+                if not seen[f] then
+                    seen[f] = true
+                    local cb = CloseButtonOf(f)
+                    if cb then buttons[#buttons + 1] = cb else all = false end
+                end
+            end
+            if not all then                 -- no close button: its micro button toggles it
+                local mb = self:ResolveButton(r)
+                if mb then lines[#lines + 1] = "/click " .. mb end
+            end
+        end
+        ClickLines(buttons, self.toggleProxies, lines)
+        self:Print(L.CLOSING:format(table.concat(names, ", ")))
+        return table.concat(lines, "\n")
+    end
+    local want = self.db.keyOpen or self.defaultWanted
+    local seen = {}
+    for _, r in ipairs(self.RESTORE) do
+        if want[r.key] and self:RestoreEnabled(r.key) then
+            local btn = self:ResolveButton(r)
+            if btn and not seen[btn] then
+                seen[btn] = true
+                lines[#lines + 1] = "/click " .. btn
+                names[#names + 1] = L[r.key == "spells" and "P_spellbook" or ("P_" .. r.key)]
+            end
+        end
+    end
+    self:Print(#names > 0 and L.RESTORING:format(table.concat(names, ", ")) or L.RESTORE_NONE)
+    return table.concat(lines, "\n")
+end
+
+------------------------------------------------------------------------
+-- Esc while Annex windows are open (out of combat):
+--   another window open (vendor, trainer, quest log, mail...) -> close only that one
+--   a target                                                    -> clear the target
+--   nothing else                                                -> nothing; Esc twice = game menu
+-- Never touched: combat, casting, spell targeting, popups, game menu / settings / Edit Mode open.
+-- How: a key catcher (as DialogueUI does) swallows the "nothing" press; everything
+-- else runs through a secure button bound to Esc, which clicks the windows' own
+-- close buttons - the game closes its windows itself, nothing gets tainted.
+------------------------------------------------------------------------
+local ESC_NORMAL = { "GameMenuFrame", "SettingsPanel", "EditModeManagerFrame", "KeyBindingFrame",
+                     "StoreFrame", "CinematicFrame", "MovieFrame", "SplashFrame" }
+local DOUBLE_ESC = 1.0      -- seconds: a second Esc within this opens the game menu
+
+local function Casting()
+    local ok, yes = pcall(function()
+        return UnitCastingInfo("player") ~= nil or UnitChannelInfo("player") ~= nil
+    end)
+    return (not ok) or yes        -- unsure = treat as casting (the game handles Esc)
+end
+
+local function HasTarget()
+    local ok, yes = pcall(function() return UnitExists("target") and true or false end)
+    return ok and yes
+end
+
+-- returns nil (leave Esc to the game) or a plan: { kind = "close"|"target"|"idle", buttons = {...} }
+function ns:EscPlan()
+    if not (self.active and self.db.escKeep) or InCombatLockdown() then return end
+    if SpellIsTargeting and SpellIsTargeting() then return end
+    if Casting() then return end
+    for i = 1, 4 do
+        if IsUp(_G["StaticPopup" .. i]) then return end
+    end
+    for _, n in ipairs(ESC_NORMAL) do
+        if IsUp(_G[n]) then return end
+    end
+    -- Annex's own windows (left alone)
+    local mine, any = {}, false
+    for _, r in ipairs(self.RESTORE) do
+        if self:RestoreEnabled(r.key) then
+            for _, f in ipairs(self:RestoreFrames(r.key)) do mine[f] = true; any = true end
+        end
+    end
+    if not any then return end
+    for _, pnl in ipairs(self.PANELS) do
+        if self:Enabled(pnl.key) then
+            local f = self:GetPanelFrame(pnl.key)
+            if f then mine[f] = true end
+        end
+    end
+    local targets, seen, bad = {}, {}, false
+    local function consider(name)
+        local f = type(name) == "string" and _G[name]
+        if type(f) ~= "table" or seen[f] then return end
+        seen[f] = true
+        if mine[f] or not IsUp(f) then return end
+        local cb = CloseButtonOf(f)
+        if cb then targets[#targets + 1] = cb else bad = true end
+    end
+    if type(UIPanelWindows) == "table" then
+        for name in pairs(UIPanelWindows) do consider(name) end
+    end
+    if type(UISpecialFrames) == "table" then
+        for _, name in ipairs(UISpecialFrames) do consider(name) end
+    end
+    if bad then return end                      -- something we can't close: the game's Esc
+    if #targets > 0 then return { kind = "close", buttons = targets } end
+    if HasTarget() then return { kind = "target" } end
+    return { kind = "idle" }
+end
+
+local function SecondEsc()
+    return ns.lastIdleEsc and GetTime() - ns.lastIdleEsc < DOUBLE_ESC
+end
+
+function ns:BuildEsc()
+    local plan = self:EscPlan()
+    if not plan then return "" end
+    if plan.kind == "close" then
+        return table.concat(ClickLines(plan.buttons, self.escProxies, {}), "\n")
+    elseif plan.kind == "target" then
+        return "/cleartarget"
+    end
+    if SecondEsc() then
+        self.lastIdleEsc = nil
+        return _G.MainMenuMicroButton and "/click MainMenuMicroButton" or ""
+    end
+    self.lastIdleEsc = GetTime()
+    return ""
+end
+
+function ns:EscSig()
+    local plan = self:EscPlan()
+    if not plan then return "-" end
+    return plan.kind .. (plan.buttons and #plan.buttons or 0) .. (IsUp(_G.GameMenuFrame) and "m" or "")
+end
+
+-- key catcher: swallows the "nothing to do" Esc so the game's Esc never closes Annex windows
+local catcher = CreateFrame("Frame", "AnnexEscCatcher", UIParent)
+catcher:SetFrameStrata("BACKGROUND")
+catcher:SetSize(1, 1)
+catcher:SetPoint("TOPLEFT", UIParent, "TOPLEFT", -10, 10)
+if not InCombatLockdown() then
+    catcher:EnableKeyboard(true)
+    catcher:SetPropagateKeyboardInput(true)
+end
+catcher:SetScript("OnKeyDown", function(self, key)
+    if InCombatLockdown() then return end
+    local swallow = false
+    if key == "ESCAPE" then
+        local ok, plan = pcall(ns.EscPlan, ns)
+        if ok and plan and plan.kind == "idle" and not SecondEsc() then
+            swallow = true
+            ns.lastIdleEsc = GetTime()
+        end
+    end
+    self:SetPropagateKeyboardInput(not swallow)
+    if swallow then
+        -- only this one key: let every other key through again right away
+        C_Timer.After(0, function()
+            if not InCombatLockdown() then pcall(catcher.SetPropagateKeyboardInput, catcher, true) end
+        end)
+    end
+end)
+ns.escCatcher = catcher
+
+local escOwner = CreateFrame("Frame")
+ns.escBound = false
+function ns:UpdateEsc()
+    if InCombatLockdown() or not self.escBtn then return end
+    local want = self:EscPlan() ~= nil
+    if want ~= self.escBound then
+        self.escBound = want
+        if want then
+            SetOverrideBindingClick(escOwner, true, "ESCAPE", "AnnexEscButton")
+        else
+            ClearOverrideBindings(escOwner)
+        end
+    end
+end
+
+function ns:ReleaseEsc()        -- PLAYER_REGEN_DISABLED: still allowed, combat starts after it
+    pcall(catcher.SetPropagateKeyboardInput, catcher, true)
+    if self.escBound then
+        self.escBound = false
+        pcall(ClearOverrideBindings, escOwner)
+    end
+end
+
+if not InCombatLockdown() then
+    ns.toggleProxies = MakeProxies("AnnexProxyR", 10)
+    ns.escProxies = MakeProxies("AnnexProxyE", 10)
+    ns.restoreBtn = SecureMacroButton("AnnexRestoreButton",
+        function() return ns:BuildToggle() end, function() return ns:ToggleSig() end)
+    ns.escBtn = SecureMacroButton("AnnexEscButton",
+        function() return ns:BuildEsc() end, function() return ns:EscSig() end)
+end
+
+function ns:UpdateBindingNames()
+    _G["BINDING_NAME_CLICK AnnexRestoreButton:LeftButton"] = L.BIND_RESTORE
+end
+ns:UpdateBindingNames()
+
+------------------------------------------------------------------------
+-- Tooltips of windows on the second monitor stay on that monitor. The game
+-- clamps tooltips to the main monitor only, so next to a window at the edge
+-- of monitor 2 they ran over the seam and the compare tooltip landed on top.
+------------------------------------------------------------------------
+local TIPS = { "GameTooltip", "ShoppingTooltip1", "ShoppingTooltip2" }
+
+local function Plain(v)
+    if type(v) ~= "number" then return nil end
+    if issecretvalue and issecretvalue(v) then return nil end
+    return v
+end
+
+-- left, right, top, bottom of a frame in scale-1 units (nil if unknown)
+local function RectOf(f)
+    local l, r, t, b = Plain(f:GetLeft()), Plain(f:GetRight()), Plain(f:GetTop()), Plain(f:GetBottom())
+    local s = Plain(f:GetEffectiveScale())
+    if not (l and r and t and b and s) then return end
+    return l * s, r * s, t * s, b * s
+end
+
+function ns:FitTooltips()
+    if not (self.active and self.db.fitTooltips) or self.dragging then return end
+    local tip = _G.GameTooltip
+    if not tip or not tip:IsShown() then return end
+    local atype = tip.GetAnchorType and tip:GetAnchorType()
+    if type(atype) == "string" and atype:find("CURSOR") then return end
+    local sl, sr, st, sb = RectOf(self.secArea)
+    if not sl then return end
+    local owner = tip:GetOwner()
+    if not (owner and owner.GetCenter) then return end
+    local ox, oy = owner:GetCenter()
+    local os = Plain(owner:GetEffectiveScale())
+    ox, oy = Plain(ox), Plain(oy)
+    if not (ox and oy and os) then return end
+    ox, oy = ox * os, oy * os
+    if ox < sl or ox > sr or oy < sb or oy > st then return end   -- on the main monitor: the game handles it
+    local shown, set, l, r, t, b = {}, {}, nil, nil, nil, nil
+    for _, name in ipairs(TIPS) do
+        local f = _G[name]
+        if f and f:IsShown() then
+            local fl, fr, ft, fb = RectOf(f)
+            if fl then
+                shown[#shown + 1] = f
+                set[f] = true
+                l = l and min(l, fl) or fl; r = r and max(r, fr) or fr
+                t = t and max(t, ft) or ft; b = b and min(b, fb) or fb
+            end
+        end
+    end
+    if not l then return end
+    local M, dx, dy = 4, 0, 0
+    local owl, owr = RectOf(owner)
+    if r - l <= sr - sl then
+        if r > sr - M then
+            -- runs over the right edge: put it left of the item if it fits there, else just inside
+            dx = sr - M - r
+            if owl and owl - 2 - (r - l) >= sl + M then dx = min(dx, owl - 2 - r) end
+        elseif l < sl + M then
+            dx = sl + M - l
+            if owr and owr + 2 + (r - l) <= sr - M then dx = max(dx, owr + 2 - l) end
+        end
+    end
+    if t - b <= st - sb then
+        if t > st - M then dy = st - M - t elseif b < sb + M then dy = sb + M - b end
+    end
+    if dx == 0 and dy == 0 then return end
+    for _, f in ipairs(shown) do
+        if f:GetNumPoints() == 1 then
+            local p, rel, rp, x, y = f:GetPoint(1)
+            x, y = Plain(x or 0), Plain(y or 0)
+            if x and y and not (rel and set[rel]) then   -- tooltips anchored to another one follow it
+                local s = f:GetEffectiveScale()
+                f:ClearAllPoints()
+                f:SetPoint(p, rel, rp, x + dx / s, y + dy / s)
+            end
+        end
+    end
+end
+
+local tipDriver
+function ns:HookTooltips()
+    local gt = _G.GameTooltip
+    if tipDriver or not gt then return end
+    tipDriver = CreateFrame("Frame")
+    tipDriver:Hide()
+    tipDriver:SetScript("OnUpdate", Safe("tooltips", function() ns:FitTooltips() end))
+    HS(gt, "OnShow", function() tipDriver:Show() end)
+    HS(gt, "OnHide", function() tipDriver:Hide() end)
+    if gt:IsShown() then tipDriver:Show() end
+end
+
+------------------------------------------------------------------------
+-- Parts of Blizzard panels that slide out past the edge of the main monitor
+-- (the collapsed raid manager) would show up on the second monitor. Fully
+-- outside the main monitor = invisible; back inside = as before.
+------------------------------------------------------------------------
+ns.tucked = {}
+-- the parts (textures and child frames) of the raid manager, without its toggle tab
+local function StrayParts()
+    local m = _G.CompactRaidFrameManager
+    if not m then return {} end
+    local parts, keep = {}, m.toggleButton or _G.CompactRaidFrameManagerToggleButton
+    for _, r in ipairs({ m:GetRegions() }) do parts[#parts + 1] = r end
+    for _, c in ipairs({ m:GetChildren() }) do
+        if c ~= keep then parts[#parts + 1] = c end
+    end
+    return parts
+end
+
+function ns:TuckStrays()
+    local on = self.active and self.db.tuckStrays
+    local ul, ur
+    if on then ul, ur = RectOf(UIParent) end
+    for _, f in ipairs(StrayParts()) do
+        local out = false
+        if ul and IsUp(f) then
+            local l, r = RectOf(f)
+            if l then out = (r <= ul + 6) or (l >= ur - 6) end   -- wholly off the main monitor
+        end
+        if out and self.tucked[f] == nil then
+            self.tucked[f] = f:GetAlpha() or 1
+            f:SetAlpha(0)
+        elseif not out and self.tucked[f] ~= nil then
+            f:SetAlpha(self.tucked[f])
+            self.tucked[f] = nil
+        end
+    end
+end
+
+local straysHooked = false
+function ns:HookStrays()
+    if straysHooked then return end
+    straysHooked = true
+    -- react at once when the manager opens / closes (the ticker is the fallback)
+    for _, fname in ipairs({ "CompactRaidFrameManager_Expand", "CompactRaidFrameManager_Collapse",
+                             "CompactRaidFrameManager_Toggle" }) do
+        if type(_G[fname]) == "function" then
+            SafeHook(fname, function() ns:TuckStrays() end)
+        end
+    end
+    local m = _G.CompactRaidFrameManager
+    if m then
+        for _, meth in ipairs({ "Expand", "Collapse", "Toggle" }) do
+            if type(m[meth]) == "function" then SafeHook(m, meth, function() ns:TuckStrays() end) end
+        end
+    end
+end
+
+-- list frames that stick out of the main monitor (to find what shows on monitor 2)
+function ns:ListStrays()
+    local ul, ur = RectOf(UIParent)
+    if not ul then return end
+    local n = 0
+    for _, f in ipairs({ UIParent:GetChildren() }) do
+        pcall(function()
+            if f:IsShown() and n < 15 then
+                local l, r = RectOf(f)
+                if l and (l < ul - 1 or r > ur + 1) and f ~= self.secArea and f ~= self.mainArea then
+                    n = n + 1
+                    self:Print("  " .. tostring(f:GetName() or f:GetDebugName())
+                        .. string.format("  %d..%d  (main monitor %d..%d)", l, r, ul, ur))
+                end
+            end
+        end)
+    end
+    if n == 0 then self:Print("no frames outside the main monitor") end
 end
 
 ------------------------------------------------------------------------
@@ -769,6 +1377,8 @@ function ns:ApplyAll()
     self:SetUnlocked(self.unlocked)
     self.bgFrame:SetShown(self.active and self.db.background and true or false)
     self:UpdateCharButton()
+    self:UpdateBindingNames()
+    self:TuckStrays()
     self:ChatStatus()
 end
 
@@ -892,7 +1502,31 @@ function ns:OnEnterWorld()
     end
 end
 
+-- /reload also fires PLAYER_LOGOUT. A reload is no logout: the window stays as it is
+-- (otherwise it fell back to one monitor and Annex-Span.bat had to be run again).
+local reloadHooked = false
+function ns:HookReload()
+    if reloadHooked then return end
+    reloadHooked = true
+    local function mark() ns.reloading = true end
+    if C_UI and type(C_UI.Reload) == "function" then SafeHook(C_UI, "Reload", mark) end
+    if type(ReloadUI) == "function" and ReloadUI ~= (C_UI and C_UI.Reload) then SafeHook("ReloadUI", mark) end
+    -- you asked to log out / quit: that always wins (it may reload the UI on its way out)
+    for _, fname in ipairs({ "Logout", "Quit", "ForceLogout", "ForceQuit" }) do
+        if type(_G[fname]) == "function" then
+            SafeHook(fname, function() ns.leaving = fname end)
+        end
+    end
+    if type(CancelLogout) == "function" then
+        SafeHook("CancelLogout", function() ns.leaving = nil end)
+    end
+end
+
 function ns:OnLogout()
+    -- remembered for /annex debug at the next login
+    self.db.lastExit = (self.leaving and ("logout via " .. self.leaving))
+        or (self.reloading and "reload") or "logout (other)"
+    if self.reloading and not self.leaving then return end
     if self.db.splitInWorld and not self.db.paused then
         GxRestart(true)
     end
@@ -913,8 +1547,9 @@ ev:RegisterEvent("PLAYER_ENTERING_WORLD")
 ev:RegisterEvent("DISPLAY_SIZE_CHANGED")
 ev:RegisterEvent("UI_SCALE_CHANGED")
 ev:RegisterEvent("PLAYER_REGEN_ENABLED")
+ev:RegisterEvent("PLAYER_REGEN_DISABLED")
 ev:RegisterEvent("PLAYER_LOGOUT")
-ev:SetScript("OnEvent", Safe("events", function(_, event, arg1)
+ev:SetScript("OnEvent", Safe("events", function(_, event, arg1, arg2)
     if event == "ADDON_LOADED" then
         if arg1 == ADDON then
             AnnexDB = CopyDefaults(ns.defaults, AnnexDB)
@@ -929,6 +1564,7 @@ ev:SetScript("OnEvent", Safe("events", function(_, event, arg1)
     elseif event == "PLAYER_LOGIN" then
         ns:CreateFrames()
         ns:HookGlobals()
+        ns:HookReload()
         if ns.RegisterSettings then ns:RegisterSettings() end
         ns.ready = true
         ns:ApplyAll()
@@ -950,7 +1586,8 @@ ev:SetScript("OnEvent", Safe("events", function(_, event, arg1)
     elseif event == "PLAYER_ENTERING_WORLD" then
         if not ns.enteredOnce then
             ns.enteredOnce = true
-            After(1, function() ns:OnEnterWorld() end)
+            -- arg2 = isReloadingUi: after /reload the window is already as it should be
+            if not arg2 then After(1, function() ns:OnEnterWorld() end) end
             After(6, function() ns.inWorld = true; ns:ChatStatus() end)
         end
         -- Questie builds its tracker a few seconds after login
@@ -960,6 +1597,8 @@ ev:SetScript("OnEvent", Safe("events", function(_, event, arg1)
                 ns:ReanchorAll()
             end)
         end
+    elseif event == "PLAYER_REGEN_DISABLED" then
+        ns:ReleaseEsc()
     elseif event == "PLAYER_REGEN_ENABLED" then
         if ns.pending then
             ns.pending = false
@@ -975,6 +1614,7 @@ end))
 ------------------------------------------------------------------------
 SLASH_ANNEX1 = "/annex"
 SlashCmdList.ANNEX = Safe("slash", function(msg)
+    local raw = msg or ""
     msg = (msg or ""):lower():gsub("^%s+", ""):gsub("%s+$", "")
     if not ns.ready then return end
     if msg == "off" then
@@ -991,6 +1631,28 @@ SlashCmdList.ANNEX = Safe("slash", function(msg)
         local any = false
         for part, err in pairs(ns.errors) do any = true; ns:Print(part .. ": " .. err) end
         if not any then ns:Print("no errors") end
+        ns:Print("last exit: " .. tostring(ns.db.lastExit) .. ", gxMaximize " .. tostring(GetCVar and GetCVar("gxMaximize")))
+    elseif msg == "strays" then
+        ns:ListStrays()
+    elseif msg == "restore" then
+        ns:Print("key mode: " .. (KeyDownMode() and "key down" or "key up") .. ", Esc taken over: " .. tostring(ns.escBound))
+        for _, r in ipairs(ns.RESTORE) do
+            ns:Print("  " .. r.key .. " -> " .. tostring(ns:ResolveButton(r)) .. (ns.wanted[r.key] and "  (wanted)" or ""))
+        end
+    elseif msg:match("^click ") then
+        local key, btn = raw:match("^%s*[Cc][Ll][Ii][Cc][Kk]%s+(%S+)%s*(%S*)")
+        key = key and key:lower()
+        local known
+        for _, r in ipairs(ns.RESTORE) do if r.key == key then known = true end end
+        if not known then
+            ns:Print("/annex click <map|character|spells|questlog|profbook|guild|groupfinder|collections|bags> <ButtonName|reset>")
+        elseif btn == "" or btn:lower() == "reset" then
+            ns.db.clicks[key] = nil
+            ns:Print(key .. ": default button")
+        else
+            ns.db.clicks[key] = btn
+            ns:Print(key .. " -> " .. btn)
+        end
     elseif msg == "help" then
         ns:Print(L.HELP)
     else
