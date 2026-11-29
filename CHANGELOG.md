@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.2
+- Tools: AutoSpan - optional hidden helper that starts with Windows and stretches the WoW
+  window automatically (Annex-AutoSpan-On.bat / Off.bat).
+- In-game status line says when to run Annex-Span.bat and where to get it.
+
 ## 0.6.1
 - Monitor 2 on/off button in the character window (can be hidden in settings).
 
