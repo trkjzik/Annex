@@ -43,6 +43,9 @@ If the game window is not stretched over both monitors, Annex does nothing.
      It also prints the values to enter in Annex.
    - **PowerToys FancyZones** - one zone across both monitors, snap WoW into it.
    - **By hand** - drag and resize the window across both monitors.
+   **When to run it:** whenever the game window is not stretched - after starting the game
+   (if WoW did not keep the size) and after switching *Monitor 2: ON*. The script can be
+   started before WoW, it waits up to 3 minutes for the game window.
 4. In game: `/annex` (or Esc > Options > AddOns > Annex). The status line turns green when
    the window matches. "Suggest from window" fills in the monitor sizes for you.
 
@@ -89,6 +92,8 @@ otvorené vedľa.
 
 1. Priečinok `Annex` rozbaľ do `World of Warcraft\_forever_\Interface\AddOns\`.
 2. Hru prepni do režimu **Windowed** a spusti `tools/Annex-Span.bat` - roztiahne okno cez oba monitory.
+   Spúšťaj ho vždy, keď okno nie je roztiahnuté: po štarte hry (ak si WoW veľkosť nezapamätal)
+   a po prepnutí *Monitor 2: ZAP*. Priečinok `tools` nedávaj do `AddOns`, patrí napríklad na plochu.
 3. V hre `/annex`: pri každom okne zvolíš monitor (1 - Hlavný / 2 - Druhý) a veľkosť.
    Okná ťaháš za hornú lištu, v Edit Mode za oranžový úchyt.
 4. `Monitor 2: VYP` vráti hru na hlavný monitor, ako bez addonu.
