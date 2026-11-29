@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.4
+- Login screen and character select stay on the main monitor: Annex switches the game to
+  Windowed (Fullscreen) when you log out and back to a window when you enter the world
+  (then run Annex-Span.bat, or let AutoSpan do it). Option in settings, on by default.
+
 ## 0.6.3
 - Safety net: if one part of Annex breaks (e.g. after a game patch), you get one short
   message, the part is listed in /annex, and the rest keeps working. `/annex debug` shows details.

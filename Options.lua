@@ -216,14 +216,16 @@ local function Build()
     cBg:SetPoint("TOPLEFT", 18, y - 52)
     local cBtn = CheckBox(body, "CHARBUTTON", function() return db.charButton end, function(v) db.charButton = v end)
     cBtn:SetPoint("TOPLEFT", 18, y - 78)
+    local cSplit = CheckBox(body, "SPLITWORLD", function() return db.splitInWorld end, function(v) db.splitInWorld = v end)
+    cSplit:SetPoint("TOPLEFT", 18, y - 104)
 
     -- Windows: monitor + size ----------------------------------------------
-    local h2 = Text(body, fHead, "PANELS"); h2:SetPoint("TOPLEFT", 16, y - 114)
-    local hm = Text(body, fSmall, "MONITOR"); hm:SetPoint("TOPLEFT", 180, y - 116)
-    local hs = Text(body, fSmall, "SCALE"); hs:SetPoint("TOPLEFT", 340, y - 116)
+    local h2 = Text(body, fHead, "PANELS"); h2:SetPoint("TOPLEFT", 16, y - 140)
+    local hm = Text(body, fSmall, "MONITOR"); hm:SetPoint("TOPLEFT", 180, y - 142)
+    local hs = Text(body, fSmall, "SCALE"); hs:SetPoint("TOPLEFT", 340, y - 142)
     for i, p in ipairs(ns.PANELS) do
         local key = p.key
-        local ry = y - 136 - (i - 1) * 25
+        local ry = y - 162 - (i - 1) * 25
         local name = Text(body, fNormal, "P_" .. key)
         name:SetPoint("TOPLEFT", 26, ry - 5)
         -- 1 = main (left to its owner), 2 = second (Annex places it)
@@ -251,7 +253,7 @@ local function Build()
         plus:SetPoint("LEFT", pct, "RIGHT", 2, 0)
         end
     end
-    local rowsEnd = y - 136 - #ns.PANELS * 25
+    local rowsEnd = y - 162 - #ns.PANELS * 25
 
     local omNote = Text(body, fSmall)
     omNote:SetPoint("TOPLEFT", 16, rowsEnd - 4)

@@ -63,6 +63,7 @@ ns.defaults = {
     hudMain    = true,      -- UIParent covers only the main monitor
     background = true,      -- dark WoW backdrop on the second monitor
     charButton = true,      -- Monitor 2 on/off button in the character window
+    splitInWorld = true,    -- login / character select on the main monitor, split after entering the world
     firstRun   = true,
     panels = {
         map = true, character = true, professions = true, bags = true, questie = true,
@@ -849,6 +850,30 @@ function ns:UpdateCharButton()
     b.icon:SetAlpha(self.db.paused and 0.6 or 1)
 end
 
+------------------------------------------------------------------------
+-- Login screen and character select run before any addon loads, so Annex
+-- can only choose the window mode around them: one monitor (Windowed
+-- Fullscreen) when you leave the world, a plain window - ready to be stretched -
+-- when you enter it.
+------------------------------------------------------------------------
+local function GxRestart(maximize)
+    pcall(SetCVar, "gxMaximize", maximize and "1" or "0")
+    if type(RestartGx) == "function" then pcall(RestartGx) end
+end
+
+function ns:OnEnterWorld()
+    if not (self.db.splitInWorld and not self.db.paused) then return end
+    if GetCVar and GetCVar("gxMaximize") == "1" and not InCombatLockdown() then
+        GxRestart(false)
+    end
+end
+
+function ns:OnLogout()
+    if self.db.splitInWorld and not self.db.paused then
+        GxRestart(true)
+    end
+end
+
 function ns:ResetLayout()
     self.db.pos = CopyDefaults(self.defaults.pos, {})
     self:ApplyAll()
@@ -864,6 +889,7 @@ ev:RegisterEvent("PLAYER_ENTERING_WORLD")
 ev:RegisterEvent("DISPLAY_SIZE_CHANGED")
 ev:RegisterEvent("UI_SCALE_CHANGED")
 ev:RegisterEvent("PLAYER_REGEN_ENABLED")
+ev:RegisterEvent("PLAYER_LOGOUT")
 ev:SetScript("OnEvent", Safe("events", function(_, event, arg1)
     if event == "ADDON_LOADED" then
         if arg1 == ADDON then
@@ -890,7 +916,13 @@ ev:SetScript("OnEvent", Safe("events", function(_, event, arg1)
         end
     elseif not ns.ready then
         return
+    elseif event == "PLAYER_LOGOUT" then
+        ns:OnLogout()
     elseif event == "PLAYER_ENTERING_WORLD" then
+        if not ns.enteredOnce then
+            ns.enteredOnce = true
+            After(1, function() ns:OnEnterWorld() end)
+        end
         -- Questie builds its tracker a few seconds after login
         for _, t in ipairs({ 1, 4, 10 }) do
             After(t, function()
