@@ -26,6 +26,7 @@ public static class AnnexWin {
     [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr hWnd, IntPtr after, int x, int y, int cx, int cy, uint flags);
     [DllImport("user32.dll")] public static extern bool SetProcessDpiAwarenessContext(IntPtr value);
     [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+    [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
 }
 "@
 
@@ -33,13 +34,22 @@ public static class AnnexWin {
 try { [void][AnnexWin]::SetProcessDpiAwarenessContext([IntPtr](-4)) } catch { [void][AnnexWin]::SetProcessDPIAware() }
 Add-Type -AssemblyName System.Windows.Forms
 
-$proc = Get-Process -Name $ProcessName -ErrorAction SilentlyContinue |
-        Where-Object { $_.MainWindowHandle -ne [IntPtr]::Zero } |
-        Select-Object -First 1
+# Wait up to 3 minutes for the game window (so you can start this before WoW)
+$proc = $null
+for ($i = 0; $i -lt 90 -and -not $proc; $i++) {
+    $proc = Get-Process -Name $ProcessName -ErrorAction SilentlyContinue |
+            Where-Object { $_.MainWindowHandle -ne [IntPtr]::Zero } |
+            Select-Object -First 1
+    if (-not $proc) {
+        if ($i -eq 0) { Write-Host "Waiting for the WoW window..." }
+        Start-Sleep -Seconds 2
+    }
+}
 if (-not $proc) {
     Write-Host "WoW window not found. Start the game in Windowed mode first." -ForegroundColor Red
     exit 1
 }
+Start-Sleep -Seconds 1
 $hwnd = $proc.MainWindowHandle
 Write-Host ("Found: {0}.exe (PID {1})" -f $proc.ProcessName, $proc.Id)
 
@@ -64,6 +74,8 @@ $maxY = ($screens | ForEach-Object { $_.Bounds.Bottom } | Measure-Object -Maximu
 $w = $maxX - $minX
 $h = $maxY - $minY
 
+[void][AnnexWin]::ShowWindow($hwnd, 9)   # SW_RESTORE: leave maximized / fullscreen-windowed state
+$style = [AnnexWin]::GetWindowLong($hwnd, $GWL_STYLE)
 [void][AnnexWin]::SetWindowLong($hwnd, $GWL_STYLE, ($style -band (-bnot $BORDER)))
 [void][AnnexWin]::SetWindowPos($hwnd, [IntPtr]::Zero, $minX, $minY, $w, $h, $FLAGS)
 Write-Host ("WoW window: {0}x{1} at ({2},{3})" -f $w, $h, $minX, $minY) -ForegroundColor Green
