@@ -61,6 +61,7 @@ If the game window is not stretched over both monitors, Annex does nothing.
 | `/annex unlock` | show monitor outlines and window handles |
 | `/annex reset` | default window positions |
 | `/annex off` / `/annex on` | monitor 2 off / on |
+| `/annex debug` | version, window size and any errors (paste it into a bug report) |
 | `/annex help` | help |
 
 ## OpenMap
@@ -80,7 +81,7 @@ OpenMap places the map itself. To put the map on monitor 2, type
 ## Feedback
 
 Bug reports and ideas: [GitHub issues](https://github.com/trkjzik/Annex/issues).
-Please paste the full Lua error (`/console scriptErrors 1`).
+Please paste the output of `/annex debug` and the full Lua error (`/console scriptErrors 1`).
 
 ## License
 

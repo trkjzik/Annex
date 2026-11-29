@@ -14,6 +14,38 @@ local L = ns.L
 
 local floor, abs, max, min = math.floor, math.abs, math.max, math.min
 
+------------------------------------------------------------------------
+-- Safety net: every callback Annex hangs on the game runs through Safe().
+-- If one part breaks (e.g. after a game patch) the player gets one short
+-- message, the part is listed in /annex, and the rest of Annex keeps working.
+------------------------------------------------------------------------
+ns.errors = {}
+function ns:ReportError(part, err)
+    if self.errors[part] then return end
+    self.errors[part] = tostring(err)
+    print("|cff66ccffAnnex|r: " .. (ns.L.ERR_PART or "%s failed"):format(part))
+    if ns.RefreshOptions then ns.RefreshOptions() end
+end
+
+local function Safe(part, fn)
+    return function(...)
+        local ok, err = pcall(fn, ...)
+        if not ok then ns:ReportError(part, err) end
+    end
+end
+ns.Safe = Safe
+
+-- hooksecurefunc / HookScript / C_Timer.After with the safety net
+local function SafeHook(a, b, c)
+    if c then hooksecurefunc(a, b, Safe(tostring(b), c)) else hooksecurefunc(a, Safe(tostring(a), b)) end
+end
+local function HS(frame, script, fn)
+    frame:HookScript(script, Safe((frame.GetName and frame:GetName() or "frame") .. ":" .. script, fn))
+end
+local function After(t, fn)
+    C_Timer.After(t, Safe("timer", fn))
+end
+
 ns.version = (C_AddOns and C_AddOns.GetAddOnMetadata or GetAddOnMetadata)(ADDON, "Version") or "?"
 
 ------------------------------------------------------------------------
@@ -396,7 +428,7 @@ function ns:GetStrip(key, f)
         ns.holders[k]:StopMovingOrSizing()
         ns:SaveHolder(k)
     end)
-    f:HookScript("OnHide", function() st:Hide() end)
+    HS(f, "OnHide", function() st:Hide() end)
     st:Hide()
     self.strips[f] = st
     return st
@@ -562,11 +594,11 @@ function ns:HookSpells()
     local function again() if f:IsShown() then ns:PlaceSpells(f) end end
     for _, child in ipairs({ f.SpellBookFrame, f.TalentsFrame }) do
         if child and child.HookScript then
-            child:HookScript("OnShow", again)
-            child:HookScript("OnHide", again)
+            HS(child, "OnShow", again)
+            HS(child, "OnHide", again)
         end
     end
-    if type(f.SetTab) == "function" then hooksecurefunc(f, "SetTab", again) end
+    if type(f.SetTab) == "function" then SafeHook(f, "SetTab", again) end
 end
 
 function ns:ReanchorAll()
@@ -580,7 +612,7 @@ function ns:HideMapBlackout(map)
     if not bo then return end
     if not blackoutHooked then
         blackoutHooked = true
-        bo:HookScript("OnShow", function(self)
+        HS(bo, "OnShow", function(self)
             if ns:Enabled("map") and not (InCombatLockdown() and self:IsProtected()) then self:Hide() end
         end)
     end
@@ -607,13 +639,13 @@ local hookedFrames = {}
 local function HookFrame(f, key, pinned)
     if not f or hookedFrames[f] then return end
     hookedFrames[f] = true
-    f:HookScript("OnShow", function()
+    HS(f, "OnShow", function()
         ns:Reanchor(key)
-        C_Timer.After(0, function() ns:Reanchor(key) end)
+        After(0, function() ns:Reanchor(key) end)
     end)
     if pinned then
         -- the owner (Questie, Edit Mode) re-places this frame often: follow right after
-        hooksecurefunc(f, "SetPoint", function()
+        SafeHook(f, "SetPoint", function()
             if not ns.busy and ns.dragging ~= key then ns:Reanchor(key) end
         end)
     end
@@ -638,16 +670,16 @@ function ns:HookGlobals()
     globalHooksDone = true
     -- Post-hooks run after Blizzard's own code and do not taint it.
     if type(UpdateUIPanelPositions) == "function" then
-        hooksecurefunc("UpdateUIPanelPositions", function() ns:ReanchorAll() end)
+        SafeHook("UpdateUIPanelPositions", function() ns:ReanchorAll() end)
     end
     if type(ShowUIPanel) == "function" then
-        hooksecurefunc("ShowUIPanel", function() ns:ReanchorAll() end)
+        SafeHook("ShowUIPanel", function() ns:ReanchorAll() end)
     end
     if type(UpdateContainerFrameAnchors) == "function" then
-        hooksecurefunc("UpdateContainerFrameAnchors", function() ns:Reanchor("bags") end)
+        SafeHook("UpdateContainerFrameAnchors", function() ns:Reanchor("bags") end)
     end
     if type(UpdateUIParentPosition) == "function" then
-        hooksecurefunc("UpdateUIParentPosition", function()
+        SafeHook("UpdateUIParentPosition", function()
             if ns.main then ns:ApplyUIParent(); ns:PlaceAreas() end
         end)
     end
@@ -655,7 +687,7 @@ function ns:HookGlobals()
     if map and not self:Skipped("map") then
         for _, m in ipairs({ "SynchronizeDisplayState", "Maximize", "Minimize" }) do
             if type(map[m]) == "function" then
-                hooksecurefunc(map, m, function()
+                SafeHook(map, m, function()
                     ns:ApplyKeepOpen()
                     ns:Reanchor("map")
                 end)
@@ -664,8 +696,8 @@ function ns:HookGlobals()
     end
     -- Edit Mode open = layout unlocked
     if EditModeManagerFrame then
-        EditModeManagerFrame:HookScript("OnShow", function() ns:SetUnlocked(true) end)
-        EditModeManagerFrame:HookScript("OnHide", function() ns:SetUnlocked(false) end)
+        HS(EditModeManagerFrame, "OnShow", function() ns:SetUnlocked(true) end)
+        HS(EditModeManagerFrame, "OnHide", function() ns:SetUnlocked(false) end)
     end
 end
 
@@ -832,7 +864,7 @@ ev:RegisterEvent("PLAYER_ENTERING_WORLD")
 ev:RegisterEvent("DISPLAY_SIZE_CHANGED")
 ev:RegisterEvent("UI_SCALE_CHANGED")
 ev:RegisterEvent("PLAYER_REGEN_ENABLED")
-ev:SetScript("OnEvent", function(_, event, arg1)
+ev:SetScript("OnEvent", Safe("events", function(_, event, arg1)
     if event == "ADDON_LOADED" then
         if arg1 == ADDON then
             AnnexDB = CopyDefaults(ns.defaults, AnnexDB)
@@ -854,14 +886,14 @@ ev:SetScript("OnEvent", function(_, event, arg1)
         if ns.db.firstRun then
             ns.db.firstRun = false
             if not ns.layoutOK then ns:ApplySuggestion(1) end
-            C_Timer.After(2, function() ns:ShowOptions() end)
+            After(2, function() ns:ShowOptions() end)
         end
     elseif not ns.ready then
         return
     elseif event == "PLAYER_ENTERING_WORLD" then
         -- Questie builds its tracker a few seconds after login
         for _, t in ipairs({ 1, 4, 10 }) do
-            C_Timer.After(t, function()
+            After(t, function()
                 ns:HookPanels()
                 ns:ReanchorAll()
             end)
@@ -872,15 +904,15 @@ ev:SetScript("OnEvent", function(_, event, arg1)
             ns:ApplyAll()
         end
     else -- DISPLAY_SIZE_CHANGED / UI_SCALE_CHANGED
-        C_Timer.After(0.2, function() ns:ApplyAll() end)
+        After(0.2, function() ns:ApplyAll() end)
     end
-end)
+end))
 
 ------------------------------------------------------------------------
 -- Slash commands
 ------------------------------------------------------------------------
 SLASH_ANNEX1 = "/annex"
-SlashCmdList.ANNEX = function(msg)
+SlashCmdList.ANNEX = Safe("slash", function(msg)
     msg = (msg or ""):lower():gsub("^%s+", ""):gsub("%s+$", "")
     if not ns.ready then return end
     if msg == "off" then
@@ -891,12 +923,18 @@ SlashCmdList.ANNEX = function(msg)
         ns:SetUnlocked(not ns.unlocked)
     elseif msg == "reset" then
         ns:ResetLayout()
+    elseif msg == "debug" then
+        ns:Print("Annex " .. ns.version .. ", window " .. tostring(ns.physW) .. "x" .. tostring(ns.physH)
+            .. ", layout " .. tostring(ns.layoutOK) .. ", active " .. tostring(ns.active))
+        local any = false
+        for part, err in pairs(ns.errors) do any = true; ns:Print(part .. ": " .. err) end
+        if not any then ns:Print("no errors") end
     elseif msg == "help" then
         ns:Print(L.HELP)
     else
         ns:ToggleOptions()
     end
-end
+end)
 
 function Annex_OnCompartmentClick()
     if ns.ready then ns:ToggleOptions() end

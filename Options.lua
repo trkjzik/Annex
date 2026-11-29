@@ -40,7 +40,7 @@ local function Button(parent, w, textFn, onClick)
     local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
     b:SetSize(w, 22)
     StyleButton(b)
-    b:SetScript("OnClick", function() onClick(); ns.RefreshOptions() end)
+    b:SetScript("OnClick", ns.Safe("settings", function() onClick(); ns.RefreshOptions() end))
     OnRefresh(function() b:SetText(textFn()) end)
     return b
 end
@@ -64,7 +64,7 @@ local function CheckBox(parent, labelKey, getter, setter)
     if c.Text then c.Text:SetText("") end
     local t = Text(parent, fNormal, labelKey)
     t:SetPoint("LEFT", c, "RIGHT", 2, 0)
-    c:SetScript("OnClick", function(self) setter(self:GetChecked() and true or false); ns:ApplyAll() end)
+    c:SetScript("OnClick", ns.Safe("settings", function(self) setter(self:GetChecked() and true or false); ns:ApplyAll() end))
     OnRefresh(function() c:SetChecked(getter()) end)
     return c
 end
@@ -112,6 +112,13 @@ local function Build()
     status:SetWidth(270)
     status:SetWordWrap(true)
     OnRefresh(function()
+        local broken = {}
+        for part in pairs(ns.errors) do broken[#broken + 1] = part end
+        if #broken > 0 then
+            table.sort(broken)
+            status:SetText("|cffff5555" .. L.ERR_STATUS:format(table.concat(broken, ", ")) .. "|r")
+            return
+        end
         if db.paused then
             status:SetText("|cffffaa00" .. L.STATUS_PAUSE .. "|r")
         elseif ns.layoutOK then

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.3
+- Safety net: if one part of Annex breaks (e.g. after a game patch), you get one short
+  message, the part is listed in /annex, and the rest keeps working. `/annex debug` shows details.
+
 ## 0.6.2
 - Tools: AutoSpan - optional hidden helper that starts with Windows and stretches the WoW
   window automatically (Annex-AutoSpan-On.bat / Off.bat).
