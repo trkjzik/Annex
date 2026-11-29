@@ -7,7 +7,7 @@
 Play on your main monitor and keep the world map, character, bags, chat, Questie
 tracker, professions, spellbook and talents open on your second monitor.
 
-*Slovenský a český popis je [nižšie](#slovensky).*
+*Slovenský popis je [nižšie](#slovensky).*
 
 ## Features
 
@@ -40,21 +40,22 @@ If the game window is not stretched over both monitors, Annex does nothing.
    The folder must be called exactly `Annex` - check that you have
    `AddOns\Annex\Annex.toc`, not `AddOns\Annex-0.6.3\...` or `AddOns\Annex\Annex\...`
    (Windows "Extract All" adds a folder named after the zip).
-2. Set the game to **Windowed** mode (Esc > Options > Graphics > Display Mode).
+2. Set the game's **Display Mode** to **Windowed** or **Windowed (Fullscreen)** - not
+   *Fullscreen* (Esc > Options > Graphics > Display Mode). Annex switches between those two
+   by itself: one monitor at login and character select, a normal window in the world.
 3. Stretch the game window over both monitors - pick one:
-   - **`Annex\tools\Annex-Span.bat`** (Windows) - a short PowerShell script you can read in Notepad.
-     It only moves and resizes the WoW window through the Windows API; it never reads game
-     memory, files or the network. `Annex-Span.bat -Restore` gives you a normal window back.
-     It also prints the values to enter in Annex.
-   - **PowerToys FancyZones** - one zone across both monitors, snap WoW into it.
-   - **By hand** - drag and resize the window across both monitors.
-   **Automatic (optional):** run `tools\Annex-AutoSpan-On.bat` once - a small hidden script then starts
-   with Windows and stretches WoW every time it opens in a normal window (and after
-   *Monitor 2: ON*). `Annex-AutoSpan-Off.bat` turns it off.
-   **By hand:** run `Annex-Span.bat` before or after starting the game - it waits for WoW and
-   for you to enter the world (the screen blinks once - Annex switching the game to a window),
-   then stretches it. Run it again after *Monitor 2: ON*.
-   Login and character select stay on the main monitor (option in settings).
+   - **Manual:** run `AddOns\Annex\tools\Annex-Span.bat` - before or after starting the game.
+     It waits for WoW and for you to enter the world (the screen blinks once - Annex switching
+     the game to a window), then stretches it. When it says `WoW window: ...` you can close it.
+     Run it again after a logout or after *Monitor 2: ON*.
+   - **Automatic:** run `tools\Annex-AutoSpan-On.bat` once. A small hidden script then starts
+     with Windows and does the same every time. `Annex-AutoSpan-Off.bat` turns it off.
+   - **Without the tool:** PowerToys FancyZones (one zone across both monitors) or drag and
+     resize the window by hand.
+
+   The tool is a short PowerShell script you can read in Notepad. It only moves and resizes
+   the WoW window through the Windows API; it never reads game memory, files or the network.
+   `Annex-Span.bat -Restore` gives you a normal window back.
 4. In game: `/annex` (or Esc > Options > AddOns > Annex). The status line turns green when
    the window matches. "Suggest from window" fills in the monitor sizes for you.
 
@@ -104,15 +105,18 @@ otvorené vedľa.
    `World of Warcraft\_forever_\Interface\AddOns\`. Nástroje sú v ňom: `AddOns\Annex\tools\`.
    Priečinok sa musí volať presne `Annex` (`AddOns\Annex\Annex.toc`). Windows pri „Extrahovať všetko“
    pridá priečinok s názvom ZIPu - ten treba premenovať alebo z neho `Annex` vytiahnuť.
-2. Hru prepni do režimu **Windowed** a spusti `Annex\tools\Annex-Span.bat` - roztiahne okno cez oba monitory.
-   Ručne: pred štartom hry alebo po ňom - počká na hru aj na vstup do sveta (obrazovka raz blikne,
-   Annex prepne hru do okna) a až potom okno roztiahne. Znova ho spusti po *Monitor 2: ZAP*. Prihlásenie a výber postavy ostávajú na hlavnom monitore.
-   Automaticky: raz spusti `tools/Annex-AutoSpan-On.bat` - malý skript sa potom spúšťa s Windowsom
-   a okno roztiahne sám pri každom štarte hry aj po *Monitor 2: ZAP*. Vypneš ho cez
-   `Annex-AutoSpan-Off.bat`.
-3. V hre `/annex`: pri každom okne zvolíš monitor (1 - Hlavný / 2 - Druhý) a veľkosť.
+2. V hre nastav **Display Mode** na **Windowed** alebo **Windowed (Fullscreen)** - nie *Fullscreen*
+   (Esc > Options > Graphics > Display Mode). Medzi týmito dvoma Annex prepína sám: pri prihlásení
+   a výbere postavy jeden monitor, vo svete okno cez oba.
+3. Roztiahni okno hry cez oba monitory:
+   - **Ručne:** spusti `AddOns\Annex\tools\Annex-Span.bat` - pred štartom hry alebo po ňom. Počká na hru
+     aj na vstup do sveta (obrazovka raz blikne) a okno roztiahne. Keď vypíše `WoW window: ...`,
+     môžeš ho zavrieť. Znova ho spusti po odhlásení alebo po *Monitor 2: ZAP*.
+   - **Automaticky:** raz spusti `tools\Annex-AutoSpan-On.bat` - skrytý skript sa spúšťa s Windowsom
+     a robí to sám zakaždým. Vypneš ho cez `Annex-AutoSpan-Off.bat`.
+4. V hre `/annex`: pri každom okne zvolíš monitor (1 - Hlavný / 2 - Druhý) a veľkosť.
    Okná ťaháš za hornú lištu, v Edit Mode za oranžový úchyt.
-4. `Monitor 2: VYP` vráti hru na hlavný monitor, ako bez addonu.
+5. `Monitor 2: VYP` vráti hru na hlavný monitor, ako bez addonu.
 
 Annex okná iba presúva a mení ich veľkosť - nič neotvára, nič nestláča, v boji nič nemení.
 Jazyk prepneš v nastaveniach (EN / CZ / SK).
