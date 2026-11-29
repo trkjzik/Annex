@@ -18,7 +18,7 @@ tracker, professions, spellbook and talents open on your second monitor.
 - **Spellbook and talents** get their own place and size, even though they share one window.
 - **Drag windows by their title bar**; in Edit Mode every window gets an orange handle.
 - **Stone backdrop** on the empty parts of the second monitor (or black).
-- **Monitor 2 on/off switch** - off puts the game back on the main monitor, like without the addon.
+- **Monitor 2 on/off switch** - in settings or as a button in the character window; off puts the game back on the main monitor, like without the addon.
 - **Setup helper** - suggests both monitor sizes from the game window, portrait monitors included.
 - **Works with Questie and OpenMap.**
 - English, čeština, slovenčina.

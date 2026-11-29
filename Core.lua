@@ -30,6 +30,7 @@ ns.defaults = {
     viewport   = true,
     hudMain    = true,      -- UIParent covers only the main monitor
     background = true,      -- dark WoW backdrop on the second monitor
+    charButton = true,      -- Monitor 2 on/off button in the character window
     firstRun   = true,
     panels = {
         map = true, character = true, professions = true, bags = true, questie = true,
@@ -711,6 +712,7 @@ function ns:ApplyAll()
     self:ReanchorAll()
     self:SetUnlocked(self.unlocked)
     self.bgFrame:SetShown(self.active and self.db.background and true or false)
+    self:UpdateCharButton()
 end
 
 ------------------------------------------------------------------------
@@ -769,6 +771,50 @@ function ns:ApplySuggestion(i)
     db.secOffsetY = 0
     self:ApplyAll()
     return i, #list
+end
+
+------------------------------------------------------------------------
+-- Monitor 2 on/off button in the character window (next to its close button).
+-- Our own button: clicking it only runs Annex code, never Blizzard's.
+------------------------------------------------------------------------
+function ns:CreateCharButton()
+    local cf = _G.CharacterFrame
+    if self.charBtn or not cf then return end
+    local b = CreateFrame("Button", "AnnexCharacterButton", cf)
+    b:SetSize(24, 24)
+    local close = cf.CloseButton or _G.CharacterFrameCloseButton
+    if close then
+        b:SetPoint("RIGHT", close, "LEFT", -4, 0)
+    else
+        b:SetPoint("TOPRIGHT", cf, "TOPRIGHT", -30, -4)
+    end
+    b:SetFrameLevel((close and close:GetFrameLevel() or cf:GetFrameLevel()) + 2)
+    local icon = b:CreateTexture(nil, "ARTWORK")
+    icon:SetAllPoints()
+    icon:SetTexture("Interface\\AddOns\\Annex\\Media\\AnnexIcon")
+    b.icon = icon
+    local hl = b:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetAllPoints()
+    hl:SetColorTexture(1, 0.82, 0, 0.25)
+    b:SetScript("OnClick", function() ns:SetSecondMonitor(ns.db.paused) end)
+    b:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT")
+        GameTooltip:SetText("Annex " .. ns.version)
+        GameTooltip:AddLine(ns.db.paused and L.SECOND_OFF or L.SECOND_ON, 1, 1, 1)
+        GameTooltip:AddLine(ns.db.paused and L.TIP_TURN_ON or L.TIP_TURN_OFF, 0.8, 0.8, 0.8, true)
+        GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    self.charBtn = b
+end
+
+function ns:UpdateCharButton()
+    if not self.charBtn then self:CreateCharButton() end
+    local b = self.charBtn
+    if not b then return end
+    b:SetShown(self.db.charButton and true or false)
+    b.icon:SetDesaturated(self.db.paused and true or false)
+    b.icon:SetAlpha(self.db.paused and 0.6 or 1)
 end
 
 function ns:ResetLayout()

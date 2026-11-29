@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.6.1
+- Monitor 2 on/off button in the character window (can be hidden in settings).
+
 ## 0.6.0
 - Spellbook and talents: separate place and size for each tab of the shared window.
 - Own addon icon.
