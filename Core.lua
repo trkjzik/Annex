@@ -124,6 +124,29 @@ function ns:Print(msg)
     print("|cff66ccffAnnex|r: " .. tostring(msg))
 end
 
+-- Short status lines in chat: once each per session, never repeated.
+ns.told = {}
+function ns:Tell(key, msg)
+    if self.told[key] then return end
+    self.told[key] = true
+    self:Print(msg)
+end
+
+function ns:ChatStatus()
+    if not self.greeted then return end
+    if self.db.paused then
+        self.told.ready, self.told.span = nil, nil
+        return
+    end
+    if self.layoutOK then
+        self.told.span = nil
+        self:Tell("ready", L.CHAT_READY:format(self.db.mainW, self.db.mainH, self.db.secW, self.db.secH))
+    elseif self.inWorld then
+        self.told.ready = nil
+        self:Tell("span", L.CHAT_SPAN)
+    end
+end
+
 local function AddonLoaded(name)
     local f = (C_AddOns and C_AddOns.IsAddOnLoaded) or IsAddOnLoaded
     if not f then return false end
@@ -746,6 +769,7 @@ function ns:ApplyAll()
     self:SetUnlocked(self.unlocked)
     self.bgFrame:SetShown(self.active and self.db.background and true or false)
     self:UpdateCharButton()
+    self:ChatStatus()
 end
 
 ------------------------------------------------------------------------
@@ -908,7 +932,12 @@ ev:SetScript("OnEvent", Safe("events", function(_, event, arg1)
         if ns.RegisterSettings then ns:RegisterSettings() end
         ns.ready = true
         ns:ApplyAll()
-        ns:Print(L.LOADED:format(ns.version))
+        local state = ns.db.paused
+            and ("|cffff6666" .. L.SECOND_OFF .. "|r (" .. L.CHAT_OFFHINT .. ")")
+            or ("|cff66ff66" .. L.SECOND_ON .. "|r")
+        ns:Print(L.LOADED:format(ns.version, state))
+        ns.greeted = true
+        ns:ChatStatus()
         if ns.db.firstRun then
             ns.db.firstRun = false
             if not ns.layoutOK then ns:ApplySuggestion(1) end
@@ -922,6 +951,7 @@ ev:SetScript("OnEvent", Safe("events", function(_, event, arg1)
         if not ns.enteredOnce then
             ns.enteredOnce = true
             After(1, function() ns:OnEnterWorld() end)
+            After(6, function() ns.inWorld = true; ns:ChatStatus() end)
         end
         -- Questie builds its tracker a few seconds after login
         for _, t in ipairs({ 1, 4, 10 }) do

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.5
+- Chat info: version and Monitor 2 state at login, a hint which tool to run when the window
+  is not stretched yet, and a short "second monitor ready" when it is (each once).
+
 ## 0.6.4
 - Login screen and character select stay on the main monitor: Annex switches the game to
   Windowed (Fullscreen) when you log out and back to a window when you enter the world
