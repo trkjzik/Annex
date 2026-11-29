@@ -1,0 +1,23 @@
+# Changelog
+
+## 0.6.0
+- Spellbook and talents: separate place and size for each tab of the shared window.
+- Own addon icon.
+- Project on GitHub, README, CurseForge packaging.
+
+## 0.5.x
+- Chat on the second monitor; stone backdrop; Monitor 2 on/off switch.
+- Setup helper (monitor sizes from the window, portrait monitors).
+- Bags draggable by the title bar; talents row; version shown in settings and addon list.
+- Fonts with Czech/Slovak diacritics on buttons.
+
+## 0.4.x
+- Removed everything that opens/closes or re-registers Blizzard windows
+  (it tainted the player frame under Midnight's secret-value rules).
+
+## 0.3.x
+- Monitor choice per window, window size, Edit Mode handles, Questie, bags, minimap.
+- Settings entry in Esc > Options > AddOns; OpenMap support.
+
+## 0.1-0.2
+- First versions: 3D world and HUD on the main monitor, map/character/professions on the second.
