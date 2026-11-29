@@ -36,6 +36,9 @@ If the game window is not stretched over both monitors, Annex does nothing.
 1. Download the latest [release](https://github.com/trkjzik/Annex/releases) and unpack the
    `Annex` folder to `World of Warcraft\_forever_\Interface\AddOns\`.
    The window tools are inside it: `AddOns\Annex\tools\` (the game ignores that folder).
+   The folder must be called exactly `Annex` - check that you have
+   `AddOns\Annex\Annex.toc`, not `AddOns\Annex-0.6.3\...` or `AddOns\Annex\Annex\...`
+   (Windows "Extract All" adds a folder named after the zip).
 2. Set the game to **Windowed** mode (Esc > Options > Graphics > Display Mode).
 3. Stretch the game window over both monitors - pick one:
    - **`Annex\tools\Annex-Span.bat`** (Windows) - a short PowerShell script you can read in Notepad.
@@ -97,6 +100,8 @@ otvorené vedľa.
 
 1. Stiahni [release](https://github.com/trkjzik/Annex/releases) a priečinok `Annex` rozbaľ do
    `World of Warcraft\_forever_\Interface\AddOns\`. Nástroje sú v ňom: `AddOns\Annex\tools\`.
+   Priečinok sa musí volať presne `Annex` (`AddOns\Annex\Annex.toc`). Windows pri „Extrahovať všetko“
+   pridá priečinok s názvom ZIPu - ten treba premenovať alebo z neho `Annex` vytiahnuť.
 2. Hru prepni do režimu **Windowed** a spusti `Annex\tools\Annex-Span.bat` - roztiahne okno cez oba monitory.
    Ručne: po každom štarte hry (pred ním alebo po ňom, počká 3 minúty) a po *Monitor 2: ZAP*.
    Automaticky: raz spusti `tools/Annex-AutoSpan-On.bat` - malý skript sa potom spúšťa s Windowsom
