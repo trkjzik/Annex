@@ -33,20 +33,23 @@ If the game window is not stretched over both monitors, Annex does nothing.
 
 ## Install
 
-1. Download the latest release and unpack the `Annex` folder to
-   `World of Warcraft\_forever_\Interface\AddOns\`.
+1. Download the latest [release](https://github.com/trkjzik/Annex/releases) and unpack the
+   `Annex` folder to `World of Warcraft\_forever_\Interface\AddOns\`.
+   The window tools are inside it: `AddOns\Annex\tools\` (the game ignores that folder).
 2. Set the game to **Windowed** mode (Esc > Options > Graphics > Display Mode).
 3. Stretch the game window over both monitors - pick one:
-   - **`tools/Annex-Span.bat`** (Windows) - a short PowerShell script you can read in Notepad.
+   - **`Annex\tools\Annex-Span.bat`** (Windows) - a short PowerShell script you can read in Notepad.
      It only moves and resizes the WoW window through the Windows API; it never reads game
      memory, files or the network. `Annex-Span.bat -Restore` gives you a normal window back.
      It also prints the values to enter in Annex.
    - **PowerToys FancyZones** - one zone across both monitors, snap WoW into it.
    - **By hand** - drag and resize the window across both monitors.
-   **Automatic:** run `tools/Annex-AutoSpan-On.bat` once - a small hidden script then starts
+   **Automatic (optional):** run `tools\Annex-AutoSpan-On.bat` once - a small hidden script then starts
    with Windows and stretches WoW every time it opens in a normal window (and after
-   *Monitor 2: ON*). `Annex-AutoSpan-Off.bat` turns it off. Without it, run `Annex-Span.bat`
-   after every game start, because WoW does not keep the stretched size.
+   *Monitor 2: ON*). `Annex-AutoSpan-Off.bat` turns it off.
+   **By hand:** run `Annex-Span.bat` after every game start (before or after the game opens -
+   it waits up to 3 minutes for the window) and after *Monitor 2: ON*. WoW does not keep the
+   stretched size by itself.
 4. In game: `/annex` (or Esc > Options > AddOns > Annex). The status line turns green when
    the window matches. "Suggest from window" fills in the monitor sizes for you.
 
@@ -91,11 +94,13 @@ MIT - see [LICENSE](LICENSE).
 monitore, mapa, postava, batohy, chat, Questie, profesie, kniha kúziel a talenty môžu byť
 otvorené vedľa.
 
-1. Priečinok `Annex` rozbaľ do `World of Warcraft\_forever_\Interface\AddOns\`.
-2. Hru prepni do režimu **Windowed** a spusti `tools/Annex-Span.bat` - roztiahne okno cez oba monitory.
+1. Stiahni [release](https://github.com/trkjzik/Annex/releases) a priečinok `Annex` rozbaľ do
+   `World of Warcraft\_forever_\Interface\AddOns\`. Nástroje sú v ňom: `AddOns\Annex\tools\`.
+2. Hru prepni do režimu **Windowed** a spusti `Annex\tools\Annex-Span.bat` - roztiahne okno cez oba monitory.
+   Ručne: po každom štarte hry (pred ním alebo po ňom, počká 3 minúty) a po *Monitor 2: ZAP*.
    Automaticky: raz spusti `tools/Annex-AutoSpan-On.bat` - malý skript sa potom spúšťa s Windowsom
    a okno roztiahne sám pri každom štarte hry aj po *Monitor 2: ZAP*. Vypneš ho cez
-   `Annex-AutoSpan-Off.bat`. Priečinok `tools` nedávaj do `AddOns`, patrí napríklad na plochu.
+   `Annex-AutoSpan-Off.bat`.
 3. V hre `/annex`: pri každom okne zvolíš monitor (1 - Hlavný / 2 - Druhý) a veľkosť.
    Okná ťaháš za hornú lištu, v Edit Mode za oranžový úchyt.
 4. `Monitor 2: VYP` vráti hru na hlavný monitor, ako bez addonu.
