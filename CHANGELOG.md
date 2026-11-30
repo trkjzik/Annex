@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.1
+- Chat hint when OpenMap places the map itself again (an OpenMap update forgets
+  `/openmap bisect windowplace`): the map then opens on the main monitor and Annex says how to fix it.
+
 ## 0.8.0
 - More windows from the bottom bar: Professions (book), Guild & Communities, Group Finder, Collections -
   each can go to monitor 1 or 2 with its own size (default: main monitor).

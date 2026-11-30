@@ -1588,7 +1588,12 @@ ev:SetScript("OnEvent", Safe("events", function(_, event, arg1, arg2)
             ns.enteredOnce = true
             -- arg2 = isReloadingUi: after /reload the window is already as it should be
             if not arg2 then After(1, function() ns:OnEnterWorld() end) end
-            After(6, function() ns.inWorld = true; ns:ChatStatus() end)
+            After(6, function()
+                ns.inWorld = true; ns:ChatStatus()
+                -- an OpenMap update forgets "/openmap bisect windowplace": then OpenMap places the
+                -- map again, relative to the main monitor, and Annex stands down - say so once
+                if ns.active and ns.db.panels.map and ns:Skipped("map") then ns:Tell("openmap", L.OPENMAP_AGAIN) end
+            end)
         end
         -- Questie builds its tracker a few seconds after login
         for _, t in ipairs({ 1, 4, 10 }) do
