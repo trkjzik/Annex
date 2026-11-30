@@ -3,6 +3,9 @@
 ## 0.8.1
 - Chat hint when OpenMap places the map itself again (an OpenMap update forgets
   `/openmap bisect windowplace`): the map then opens on the main monitor and Annex says how to fix it.
+- Simpler settings: 3D world and HUD on the main monitor, login on one monitor, tooltips on their own
+  monitor and the hidden raid manager part are always on now (no switches). Left: background,
+  Monitor 2 button, Esc.
 
 ## 0.8.0
 - More windows from the bottom bar: Professions (book), Guild & Communities, Group Finder, Collections -

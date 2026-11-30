@@ -59,13 +59,8 @@ ns.defaults = {
     side       = "RIGHT",   -- second monitor is RIGHT or LEFT of the main one
     align      = "TOP",     -- vertical alignment of the shorter monitor
     secOffsetY = 0,         -- extra px shift of the second monitor (positive = down)
-    viewport   = true,
-    hudMain    = true,      -- UIParent covers only the main monitor
     background = true,      -- dark WoW backdrop on the second monitor
     charButton = true,      -- Monitor 2 on/off button in the character window
-    splitInWorld = true,    -- login / character select on the main monitor, split after entering the world
-    fitTooltips = true,     -- tooltips of windows on the second monitor stay on that monitor
-    tuckStrays = true,      -- hide the part of the raid manager that slides out onto the other monitor
     escKeep    = true,      -- Esc closes the other windows first, Annex windows stay
     clicks     = {},        -- own button per restore entry: /annex click <window> <ButtonName>
     firstRun   = true,
@@ -359,7 +354,7 @@ end
 function ns:ApplyUIParent()
     if InCombatLockdown() then self.pending = true; return end
     UIParent:ClearAllPoints()
-    if self.active and self.db.hudMain then
+    if self.active then
         local m = self.main
         UIParent:SetPoint("TOPLEFT", PxToUnits(m.x, UIParent), -PxToUnits(m.y, UIParent))
         UIParent:SetPoint("BOTTOMRIGHT", -PxToUnits(self.totalW - (m.x + m.w), UIParent),
@@ -378,7 +373,7 @@ end
 function ns:ApplyViewport()
     if InCombatLockdown() then self.pending = true; return end
     WorldFrame:ClearAllPoints()
-    if self.active and self.db.viewport then
+    if self.active then
         local m = self.main
         WorldFrame:SetPoint("TOPLEFT", PxToUnits(m.x, WorldFrame), -PxToUnits(m.y, WorldFrame))
         WorldFrame:SetPoint("BOTTOMRIGHT", -PxToUnits(self.totalW - (m.x + m.w), WorldFrame),
@@ -1186,7 +1181,7 @@ local function RectOf(f)
 end
 
 function ns:FitTooltips()
-    if not (self.active and self.db.fitTooltips) or self.dragging then return end
+    if not self.active or self.dragging then return end
     local tip = _G.GameTooltip
     if not tip or not tip:IsShown() then return end
     local atype = tip.GetAnchorType and tip:GetAnchorType()
@@ -1275,7 +1270,7 @@ local function StrayParts()
 end
 
 function ns:TuckStrays()
-    local on = self.active and self.db.tuckStrays
+    local on = self.active
     local ul, ur
     if on then ul, ur = RectOf(UIParent) end
     for _, f in ipairs(StrayParts()) do
@@ -1496,7 +1491,7 @@ local function GxRestart(maximize)
 end
 
 function ns:OnEnterWorld()
-    if not (self.db.splitInWorld and not self.db.paused) then return end
+    if self.db.paused then return end
     if GetCVar and GetCVar("gxMaximize") == "1" and not InCombatLockdown() then
         GxRestart(false)
     end
@@ -1527,7 +1522,7 @@ function ns:OnLogout()
     self.db.lastExit = (self.leaving and ("logout via " .. self.leaving))
         or (self.reloading and "reload") or "logout (other)"
     if self.reloading and not self.leaving then return end
-    if self.db.splitInWorld and not self.db.paused then
+    if not self.db.paused then
         GxRestart(true)
     end
 end

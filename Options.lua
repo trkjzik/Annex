@@ -208,31 +208,23 @@ local function Build()
     body:SetHeight(560)
 
     local y = -4
-    local cView = CheckBox(body, "VIEWPORT", function() return db.viewport end, function(v) db.viewport = v end)
-    cView:SetPoint("TOPLEFT", 18, y)
-    local cHud = CheckBox(body, "HUDMAIN", function() return db.hudMain end, function(v) db.hudMain = v end)
-    cHud:SetPoint("TOPLEFT", 18, y - 26)
+    -- 3D world and HUD on the main monitor, login on one monitor, tooltips and the raid manager
+    -- kept on their own monitor: always on with two monitors, no switches (0.8.1)
     local cBg = CheckBox(body, "BACKGROUND", function() return db.background end, function(v) db.background = v end)
-    cBg:SetPoint("TOPLEFT", 18, y - 52)
+    cBg:SetPoint("TOPLEFT", 18, y)
     local cBtn = CheckBox(body, "CHARBUTTON", function() return db.charButton end, function(v) db.charButton = v end)
-    cBtn:SetPoint("TOPLEFT", 18, y - 78)
-    local cSplit = CheckBox(body, "SPLITWORLD", function() return db.splitInWorld end, function(v) db.splitInWorld = v end)
-    cSplit:SetPoint("TOPLEFT", 18, y - 104)
-    local cTips = CheckBox(body, "FITTIPS", function() return db.fitTooltips end, function(v) db.fitTooltips = v end)
-    cTips:SetPoint("TOPLEFT", 18, y - 130)
-    local cTuck = CheckBox(body, "TUCKSTRAYS", function() return db.tuckStrays end, function(v) db.tuckStrays = v end)
-    cTuck:SetPoint("TOPLEFT", 18, y - 156)
+    cBtn:SetPoint("TOPLEFT", 18, y - 26)
     local cEsc = CheckBox(body, "ESCKEEP", function() return db.escKeep end, function(v) db.escKeep = v end)
-    cEsc:SetPoint("TOPLEFT", 18, y - 182)
+    cEsc:SetPoint("TOPLEFT", 18, y - 52)
 
     -- Windows: monitor + size ----------------------------------------------
-    local h2 = Text(body, fHead, "PANELS"); h2:SetPoint("TOPLEFT", 16, y - 218)
-    local hm = Text(body, fSmall, "MONITOR"); hm:SetPoint("TOPLEFT", 180, y - 220)
-    local hs = Text(body, fSmall, "SCALE"); hs:SetPoint("TOPLEFT", 340, y - 220)
-    local hk = Text(body, fSmall, "KEYCOL"); hk:SetPoint("TOPLEFT", 434, y - 220)
+    local h2 = Text(body, fHead, "PANELS"); h2:SetPoint("TOPLEFT", 16, y - 88)
+    local hm = Text(body, fSmall, "MONITOR"); hm:SetPoint("TOPLEFT", 180, y - 90)
+    local hs = Text(body, fSmall, "SCALE"); hs:SetPoint("TOPLEFT", 340, y - 90)
+    local hk = Text(body, fSmall, "KEYCOL"); hk:SetPoint("TOPLEFT", 434, y - 90)
     for i, p in ipairs(ns.PANELS) do
         local key = p.key
-        local ry = y - 240 - (i - 1) * 23
+        local ry = y - 110 - (i - 1) * 23
         local name = Text(body, fNormal, "P_" .. key)
         name:SetPoint("TOPLEFT", 26, ry - 5)
         -- 1 = main (left to its owner), 2 = second (Annex places it)
@@ -279,7 +271,7 @@ local function Build()
             OnRefresh(function() c:SetChecked(db.keyOpen[tk] and true or false) end)
         end
     end
-    local rowsEnd = y - 240 - #ns.PANELS * 23
+    local rowsEnd = y - 110 - #ns.PANELS * 23
 
     local omNote = Text(body, fSmall)
     omNote:SetPoint("TOPLEFT", 16, rowsEnd - 4)
