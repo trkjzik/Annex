@@ -11,6 +11,8 @@
 - Journal: Annex notes which windows opened and closed, what closed them (Esc, an NPC, CloseAllWindows...),
   NPC windows, errors, login and logout. `/annex log` shows the last 20 lines, `/annex log clear` empties it;
   it is saved in `SavedVariables\Annex.lua`.
+- One "Professions" row: in WoW Forever the profession button opens the crafting window, so the separate
+  "Professions (book)" row did nothing (its monitor choice was ignored). The Open / close key can open it.
 - Window sizes step in clean 5 % steps (no 0.6499999 in the saved settings); old unused settings are cleaned up.
 
 ## 0.8.0

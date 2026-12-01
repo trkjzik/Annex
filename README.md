@@ -15,7 +15,7 @@ your second monitor.
 - **3D world and HUD stay on the main monitor** - action bars, unit frames and Edit Mode
   behave as if you had one screen.
 - **Choose a monitor for every window** - `1 - Main` or `2 - Second`, plus its size (40-150 %).
-  Map, character, Questie tracker, chat, professions (crafting window and book), bags, quest log,
+  Map, character, Questie tracker, chat, professions, bags, quest log,
   spellbook, talents, minimap, guild & communities, group finder, collections.
 - **One key opens and closes your windows** - tick them in the *Key* column of the settings and bind
   *Open / close windows* (Esc > Options > Keybindings > Annex).

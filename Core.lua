@@ -81,12 +81,12 @@ ns.defaults = {
     panels = {
         map = true, character = true, professions = true, bags = true, questie = true,
         chat = true, questlog = false, spellbook = false, talents = true, minimap = false,
-        profbook = false, guild = false, groupfinder = false, collections = false,
+        guild = false, groupfinder = false, collections = false,
     },
     scale = {
         map = 0.8, character = 1, professions = 1, bags = 1, questie = 1,
         questlog = 1, spellbook = 1, talents = 1, minimap = 1, chat = 1,
-        profbook = 1, guild = 1, groupfinder = 1, collections = 1,
+        guild = 1, groupfinder = 1, collections = 1,
     },
     -- windows the Open / close key opens (from the bottom bar; on the second monitor)
     keyOpen = { map = true, character = true, bags = true },
@@ -102,7 +102,6 @@ ns.defaults = {
         talents     = { x = 600,  y = 300 },
         minimap     = { x = 1700, y = 850 },
         chat        = { x = 40,   y = 760 },
-        profbook    = { x = 300,  y = 100 },
         guild       = { x = 60,   y = 120 },
         groupfinder = { x = 400,  y = 160 },
         collections = { x = 700,  y = 200 },
@@ -124,7 +123,6 @@ ns.PANELS = {
     { key = "spellbook",   names = { "PlayerSpellsFrame", "SpellBookFrame" },  strip = true },
     { key = "talents",     names = { "PlayerTalentFrame", "ClassTalentFrame", "TalentFrame", "PlayerSpellsFrame" }, strip = true },
     { key = "minimap",     names = { "MinimapCluster" },                       pinned = true },
-    { key = "profbook",    names = { "ProfessionsBookFrame" },                 strip = true },
     { key = "guild",       names = { "CommunitiesFrame", "GuildFrame" },       strip = true },
     { key = "groupfinder", names = { "PVEFrame" },                             strip = true },
     { key = "collections", names = { "CollectionsJournal" },                   strip = true },
@@ -799,11 +797,11 @@ end
 ------------------------------------------------------------------------
 local TRACK    = { map = "map", character = "character", bags = "bags",
                    questlog = "questlog", spellbook = "spells", talents = "spells",
-                   profbook = "profbook", guild = "guild", groupfinder = "groupfinder",
+                   professions = "professions", guild = "guild", groupfinder = "groupfinder",
                    collections = "collections" }
 local PANEL_OF = { map = "map", character = "character", bags = "bags",
                    questlog = "questlog", spells = "spellbook",
-                   profbook = "profbook", guild = "guild", groupfinder = "groupfinder",
+                   professions = "professions", guild = "guild", groupfinder = "groupfinder",
                    collections = "collections" }
 ns.TRACK = TRACK
 -- order = order of opening; first existing button of cands wins
@@ -812,7 +810,7 @@ ns.RESTORE = {
     { key = "character",   cands = { "CharacterMicroButton" } },
     { key = "spells",      cands = { "PlayerSpellsMicroButton", "SpellbookMicroButton", "TalentMicroButton" } },
     { key = "questlog",    cands = { "QuestLogMicroButton" } },
-    { key = "profbook",    cands = { "ProfessionMicroButton" } },
+    { key = "professions", cands = { "ProfessionMicroButton" } },
     { key = "guild",       cands = { "GuildMicroButton", "SocialsMicroButton" } },
     { key = "groupfinder", cands = { "LFDMicroButton", "LFGMicroButton" } },
     { key = "collections", cands = { "CollectionsMicroButton" } },
@@ -1599,6 +1597,11 @@ ev:SetScript("OnEvent", Safe("events", function(_, event, arg1, arg2)
             -- switches that are gone (always on since 0.8.1) and old leftovers
             for _, k in ipairs({ "viewport", "hudMain", "splitInWorld", "fitTooltips", "tuckStrays",
                                  "keepOpen", "openAtLogin" }) do AnnexDB[k] = nil end
+            -- WoW Forever's profession button opens the crafting window: one "Professions" row (0.8.1)
+            if AnnexDB.keyOpen.profbook then AnnexDB.keyOpen.professions = true end
+            for _, t in ipairs({ AnnexDB.keyOpen, AnnexDB.panels, AnnexDB.scale, AnnexDB.pos, AnnexDB.clicks }) do
+                t.profbook = nil
+            end
             local c = AnnexDB.pos.chat
             if c and c.x == 20 and c.y == 780 then c.x, c.y = 40, 760 end
         elseif ns.ready then
@@ -1701,7 +1704,7 @@ SlashCmdList.ANNEX = Safe("slash", function(msg)
         local known
         for _, r in ipairs(ns.RESTORE) do if r.key == key then known = true end end
         if not known then
-            ns:Print("/annex click <map|character|spells|questlog|profbook|guild|groupfinder|collections|bags> <ButtonName|reset>")
+            ns:Print("/annex click <map|character|spells|questlog|professions|guild|groupfinder|collections|bags> <ButtonName|reset>")
         elseif btn == "" or btn:lower() == "reset" then
             ns.db.clicks[key] = nil
             ns:Print(key .. ": default button")
