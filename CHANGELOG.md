@@ -1,6 +1,7 @@
 # Changelog
 
-## 0.8.1
+## 0.8.2
+(0.8.1 was not released separately; its changes are here.)
 - Chat hint when OpenMap places the map itself again (an OpenMap update forgets
   `/openmap bisect windowplace`): the map then opens on the main monitor and Annex says how to fix it.
 - Simpler settings: 3D world and HUD on the main monitor, login on one monitor, tooltips on their own
