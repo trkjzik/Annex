@@ -20,9 +20,23 @@ local floor, abs, max, min = math.floor, math.abs, math.max, math.min
 -- message, the part is listed in /annex, and the rest of Annex keeps working.
 ------------------------------------------------------------------------
 ns.errors = {}
+-- Journal: a short history in AnnexDB.log (saved at /reload and logout) - what opened, what
+-- closed which window and why, errors. Read with /annex log, or from SavedVariables\Annex.lua.
+ns.LOG_MAX = 400
+function ns:Log(fmt, ...)
+    local db = self.db
+    if not db then return end
+    if type(db.log) ~= "table" then db.log = {} end
+    local ok, msg = pcall(string.format, fmt, ...)
+    local log = db.log
+    log[#log + 1] = date("%m-%d %H:%M:%S") .. "  " .. (ok and msg or tostring(fmt))
+    while #log > self.LOG_MAX do table.remove(log, 1) end
+end
+
 function ns:ReportError(part, err)
     if self.errors[part] then return end
     self.errors[part] = tostring(err)
+    self:Log("ERROR %s: %s", tostring(part), tostring(err))
     print("|cff66ccffAnnex|r: " .. (ns.L.ERR_PART or "%s failed"):format(part))
     if ns.RefreshOptions then ns.RefreshOptions() end
 end
@@ -59,25 +73,20 @@ ns.defaults = {
     side       = "RIGHT",   -- second monitor is RIGHT or LEFT of the main one
     align      = "TOP",     -- vertical alignment of the shorter monitor
     secOffsetY = 0,         -- extra px shift of the second monitor (positive = down)
-    viewport   = true,
-    hudMain    = true,      -- UIParent covers only the main monitor
     background = true,      -- dark WoW backdrop on the second monitor
     charButton = true,      -- Monitor 2 on/off button in the character window
-    splitInWorld = true,    -- login / character select on the main monitor, split after entering the world
-    fitTooltips = true,     -- tooltips of windows on the second monitor stay on that monitor
-    tuckStrays = true,      -- hide the part of the raid manager that slides out onto the other monitor
     escKeep    = true,      -- Esc closes the other windows first, Annex windows stay
     clicks     = {},        -- own button per restore entry: /annex click <window> <ButtonName>
     firstRun   = true,
     panels = {
         map = true, character = true, professions = true, bags = true, questie = true,
         chat = true, questlog = false, spellbook = false, talents = true, minimap = false,
-        profbook = false, guild = false, groupfinder = false, collections = false,
+        guild = false, groupfinder = false, collections = false,
     },
     scale = {
         map = 0.8, character = 1, professions = 1, bags = 1, questie = 1,
         questlog = 1, spellbook = 1, talents = 1, minimap = 1, chat = 1,
-        profbook = 1, guild = 1, groupfinder = 1, collections = 1,
+        guild = 1, groupfinder = 1, collections = 1,
     },
     -- windows the Open / close key opens (from the bottom bar; on the second monitor)
     keyOpen = { map = true, character = true, bags = true },
@@ -93,7 +102,6 @@ ns.defaults = {
         talents     = { x = 600,  y = 300 },
         minimap     = { x = 1700, y = 850 },
         chat        = { x = 40,   y = 760 },
-        profbook    = { x = 300,  y = 100 },
         guild       = { x = 60,   y = 120 },
         groupfinder = { x = 400,  y = 160 },
         collections = { x = 700,  y = 200 },
@@ -115,7 +123,6 @@ ns.PANELS = {
     { key = "spellbook",   names = { "PlayerSpellsFrame", "SpellBookFrame" },  strip = true },
     { key = "talents",     names = { "PlayerTalentFrame", "ClassTalentFrame", "TalentFrame", "PlayerSpellsFrame" }, strip = true },
     { key = "minimap",     names = { "MinimapCluster" },                       pinned = true },
-    { key = "profbook",    names = { "ProfessionsBookFrame" },                 strip = true },
     { key = "guild",       names = { "CommunitiesFrame", "GuildFrame" },       strip = true },
     { key = "groupfinder", names = { "PVEFrame" },                             strip = true },
     { key = "collections", names = { "CollectionsJournal" },                   strip = true },
@@ -334,20 +341,36 @@ function ns:PlaceAreas()
     self.secGuide.label:SetText(L.GUIDE_SECOND)
 end
 
+-- a window placed by Annex sits on monitor 2 unless you dragged it over to the main one
+function ns:MonitorOf(key)
+    return (self.db.mon and self.db.mon[key] == 1) and 1 or 2
+end
+
 function ns:PlaceHolder(key)
     local h = self.holders[key]
     local p = self.db.pos[key] or self.defaults.pos[key]
+    local area = self:MonitorOf(key) == 1 and self.mainArea or self.secArea
     h:ClearAllPoints()
-    h:SetPoint("TOPLEFT", self.secArea, "TOPLEFT", PxToUnits(p.x, h), -PxToUnits(p.y, h))
+    h:SetPoint("TOPLEFT", area, "TOPLEFT", PxToUnits(p.x, h), -PxToUnits(p.y, h))
     h.txt:SetText(L["P_" .. key])
 end
 
 function ns:SaveHolder(key)
     local h = self.holders[key]
-    local dx = UnitsToPx(h:GetLeft() - self.secArea:GetLeft(), h)
-    local dy = UnitsToPx(self.secArea:GetTop() - h:GetTop(), h)
-    dx = min(max(floor(dx + 0.5), 0), self.sec.w - 40)
-    dy = min(max(floor(dy + 0.5), 0), self.sec.h - 20)
+    -- the monitor under the handle's top-left corner (a bit inside it) is the window's monitor now
+    local px, py = h:GetLeft() + 20, h:GetTop() - 10
+    local ma = self.mainArea
+    local onMain = ma:GetLeft() and px >= ma:GetLeft() and px <= ma:GetRight()
+        and py <= ma:GetTop() and py >= ma:GetBottom()
+    local mon = onMain and 1 or 2
+    local area, size = onMain and ma or self.secArea, onMain and self.main or self.sec
+    local dx = UnitsToPx(h:GetLeft() - area:GetLeft(), h)
+    local dy = UnitsToPx(area:GetTop() - h:GetTop(), h)
+    dx = min(max(floor(dx + 0.5), 0), size.w - 40)
+    dy = min(max(floor(dy + 0.5), 0), size.h - 20)
+    if type(self.db.mon) ~= "table" then self.db.mon = {} end
+    if self:MonitorOf(key) ~= mon then self:Log("move %s to monitor %d", key, mon) end
+    self.db.mon[key] = (mon == 1) and 1 or nil
     self.db.pos[key] = { x = dx, y = dy }
     self:PlaceHolder(key)
     self:Reanchor(key)
@@ -359,7 +382,7 @@ end
 function ns:ApplyUIParent()
     if InCombatLockdown() then self.pending = true; return end
     UIParent:ClearAllPoints()
-    if self.active and self.db.hudMain then
+    if self.active then
         local m = self.main
         UIParent:SetPoint("TOPLEFT", PxToUnits(m.x, UIParent), -PxToUnits(m.y, UIParent))
         UIParent:SetPoint("BOTTOMRIGHT", -PxToUnits(self.totalW - (m.x + m.w), UIParent),
@@ -378,7 +401,7 @@ end
 function ns:ApplyViewport()
     if InCombatLockdown() then self.pending = true; return end
     WorldFrame:ClearAllPoints()
-    if self.active and self.db.viewport then
+    if self.active then
         local m = self.main
         WorldFrame:SetPoint("TOPLEFT", PxToUnits(m.x, WorldFrame), -PxToUnits(m.y, WorldFrame))
         WorldFrame:SetPoint("BOTTOMRIGHT", -PxToUnits(self.totalW - (m.x + m.w), WorldFrame),
@@ -680,11 +703,16 @@ local function HookFrame(f, key, pinned)
     if not f or hookedFrames[f] then return end
     hookedFrames[f] = true
     HS(f, "OnShow", function()
+        ns:Log("show %s", key)
         ns:NoteShow(key)
         ns:Reanchor(key)
         After(0, function() ns:Reanchor(key) end)
     end)
-    HS(f, "OnHide", function() ns:NoteHide(key) end)
+    HS(f, "OnHide", function()
+        local by = (abs((ns.forceStamp or -10) - GetTime()) < 0.1 and ns.forceBy) or "you / its owner"
+        ns:Log("hide %s (by %s)", key, by)
+        ns:NoteHide(key)
+    end)
     if pinned then
         -- the owner (Questie, Edit Mode) re-places this frame often: follow right after
         SafeHook(f, "SetPoint", function()
@@ -739,7 +767,11 @@ function ns:HookGlobals()
     -- Esc / a vendor window closing other windows: remember that it was the game, not you
     for _, fname in ipairs({ "CloseAllWindows", "CloseSpecialWindows", "ToggleGameMenu", "ShowUIPanel" }) do
         if type(_G[fname]) == "function" then
-            SafeHook(fname, function() ns.forceStamp = GetTime() end)
+            SafeHook(fname, function(frame)
+                ns.forceStamp = GetTime()
+                local n = type(frame) == "table" and frame.GetName and frame:GetName()
+                ns.forceBy = fname .. (type(n) == "string" and ("(" .. n .. ")") or "")
+            end)
         end
     end
     self:HookTooltips()
@@ -765,11 +797,11 @@ end
 ------------------------------------------------------------------------
 local TRACK    = { map = "map", character = "character", bags = "bags",
                    questlog = "questlog", spellbook = "spells", talents = "spells",
-                   profbook = "profbook", guild = "guild", groupfinder = "groupfinder",
+                   professions = "professions", guild = "guild", groupfinder = "groupfinder",
                    collections = "collections" }
 local PANEL_OF = { map = "map", character = "character", bags = "bags",
                    questlog = "questlog", spells = "spellbook",
-                   profbook = "profbook", guild = "guild", groupfinder = "groupfinder",
+                   professions = "professions", guild = "guild", groupfinder = "groupfinder",
                    collections = "collections" }
 ns.TRACK = TRACK
 -- order = order of opening; first existing button of cands wins
@@ -778,7 +810,7 @@ ns.RESTORE = {
     { key = "character",   cands = { "CharacterMicroButton" } },
     { key = "spells",      cands = { "PlayerSpellsMicroButton", "SpellbookMicroButton", "TalentMicroButton" } },
     { key = "questlog",    cands = { "QuestLogMicroButton" } },
-    { key = "profbook",    cands = { "ProfessionMicroButton" } },
+    { key = "professions", cands = { "ProfessionMicroButton" } },
     { key = "guild",       cands = { "GuildMicroButton", "SocialsMicroButton" } },
     { key = "groupfinder", cands = { "LFDMicroButton", "LFGMicroButton" } },
     { key = "collections", cands = { "CollectionsMicroButton" } },
@@ -1186,7 +1218,7 @@ local function RectOf(f)
 end
 
 function ns:FitTooltips()
-    if not (self.active and self.db.fitTooltips) or self.dragging then return end
+    if not self.active or self.dragging then return end
     local tip = _G.GameTooltip
     if not tip or not tip:IsShown() then return end
     local atype = tip.GetAnchorType and tip:GetAnchorType()
@@ -1275,7 +1307,7 @@ local function StrayParts()
 end
 
 function ns:TuckStrays()
-    local on = self.active and self.db.tuckStrays
+    local on = self.active
     local ul, ur
     if on then ul, ur = RectOf(UIParent) end
     for _, f in ipairs(StrayParts()) do
@@ -1496,7 +1528,7 @@ local function GxRestart(maximize)
 end
 
 function ns:OnEnterWorld()
-    if not (self.db.splitInWorld and not self.db.paused) then return end
+    if self.db.paused then return end
     if GetCVar and GetCVar("gxMaximize") == "1" and not InCombatLockdown() then
         GxRestart(false)
     end
@@ -1527,13 +1559,15 @@ function ns:OnLogout()
     self.db.lastExit = (self.leaving and ("logout via " .. self.leaving))
         or (self.reloading and "reload") or "logout (other)"
     if self.reloading and not self.leaving then return end
-    if self.db.splitInWorld and not self.db.paused then
+    if not self.db.paused then
         GxRestart(true)
     end
 end
 
 function ns:ResetLayout()
     self.db.pos = CopyDefaults(self.defaults.pos, {})
+    self.db.mon = {}
+    self:Log("layout reset")
     self:ApplyAll()
 end
 
@@ -1549,11 +1583,25 @@ ev:RegisterEvent("UI_SCALE_CHANGED")
 ev:RegisterEvent("PLAYER_REGEN_ENABLED")
 ev:RegisterEvent("PLAYER_REGEN_DISABLED")
 ev:RegisterEvent("PLAYER_LOGOUT")
+-- NPC windows, only for the journal (which window closed what)
+local NPC_EVENTS = {}
+for _, e in ipairs({ "GOSSIP_SHOW", "QUEST_DETAIL", "QUEST_GREETING", "QUEST_PROGRESS", "QUEST_COMPLETE",
+                     "MERCHANT_SHOW", "TRAINER_SHOW", "TAXIMAP_OPENED", "BANKFRAME_OPENED", "MAIL_SHOW" }) do
+    if pcall(ev.RegisterEvent, ev, e) then NPC_EVENTS[e] = true end
+end
 ev:SetScript("OnEvent", Safe("events", function(_, event, arg1, arg2)
     if event == "ADDON_LOADED" then
         if arg1 == ADDON then
             AnnexDB = CopyDefaults(ns.defaults, AnnexDB)
             ns.db = AnnexDB
+            -- switches that are gone (always on since 0.8.1) and old leftovers
+            for _, k in ipairs({ "viewport", "hudMain", "splitInWorld", "fitTooltips", "tuckStrays",
+                                 "keepOpen", "openAtLogin" }) do AnnexDB[k] = nil end
+            -- WoW Forever's profession button opens the crafting window: one "Professions" row (0.8.1)
+            if AnnexDB.keyOpen.profbook then AnnexDB.keyOpen.professions = true end
+            for _, t in ipairs({ AnnexDB.keyOpen, AnnexDB.panels, AnnexDB.scale, AnnexDB.pos, AnnexDB.clicks }) do
+                t.profbook = nil
+            end
             local c = AnnexDB.pos.chat
             if c and c.x == 20 and c.y == 780 then c.x, c.y = 40, 760 end
         elseif ns.ready then
@@ -1572,6 +1620,9 @@ ev:SetScript("OnEvent", Safe("events", function(_, event, arg1, arg2)
             and ("|cffff6666" .. L.SECOND_OFF .. "|r (" .. L.CHAT_OFFHINT .. ")")
             or ("|cff66ff66" .. L.SECOND_ON .. "|r")
         ns:Print(L.LOADED:format(ns.version, state))
+        ns:Log("login: Annex %s, window %sx%s, layout %s, active %s, paused %s, map by %s",
+            ns.version, tostring(ns.physW), tostring(ns.physH), tostring(ns.layoutOK),
+            tostring(ns.active), tostring(ns.db.paused), ns:Skipped("map") and "OpenMap" or "Annex")
         ns.greeted = true
         ns:ChatStatus()
         if ns.db.firstRun then
@@ -1583,12 +1634,18 @@ ev:SetScript("OnEvent", Safe("events", function(_, event, arg1, arg2)
         return
     elseif event == "PLAYER_LOGOUT" then
         ns:OnLogout()
+        ns:Log("exit: %s", tostring(ns.db.lastExit))
     elseif event == "PLAYER_ENTERING_WORLD" then
         if not ns.enteredOnce then
             ns.enteredOnce = true
             -- arg2 = isReloadingUi: after /reload the window is already as it should be
             if not arg2 then After(1, function() ns:OnEnterWorld() end) end
-            After(6, function() ns.inWorld = true; ns:ChatStatus() end)
+            After(6, function()
+                ns.inWorld = true; ns:ChatStatus()
+                -- an OpenMap update forgets "/openmap bisect windowplace": then OpenMap places the
+                -- map again, relative to the main monitor, and Annex stands down - say so once
+                if ns.active and ns.db.panels.map and ns:Skipped("map") then ns:Tell("openmap", L.OPENMAP_AGAIN) end
+            end)
         end
         -- Questie builds its tracker a few seconds after login
         for _, t in ipairs({ 1, 4, 10 }) do
@@ -1597,6 +1654,8 @@ ev:SetScript("OnEvent", Safe("events", function(_, event, arg1, arg2)
                 ns:ReanchorAll()
             end)
         end
+    elseif NPC_EVENTS[event] then
+        ns:Log("npc: %s", event)
     elseif event == "PLAYER_REGEN_DISABLED" then
         ns:ReleaseEsc()
     elseif event == "PLAYER_REGEN_ENABLED" then
@@ -1645,7 +1704,7 @@ SlashCmdList.ANNEX = Safe("slash", function(msg)
         local known
         for _, r in ipairs(ns.RESTORE) do if r.key == key then known = true end end
         if not known then
-            ns:Print("/annex click <map|character|spells|questlog|profbook|guild|groupfinder|collections|bags> <ButtonName|reset>")
+            ns:Print("/annex click <map|character|spells|questlog|professions|guild|groupfinder|collections|bags> <ButtonName|reset>")
         elseif btn == "" or btn:lower() == "reset" then
             ns.db.clicks[key] = nil
             ns:Print(key .. ": default button")
@@ -1653,6 +1712,11 @@ SlashCmdList.ANNEX = Safe("slash", function(msg)
             ns.db.clicks[key] = btn
             ns:Print(key .. " -> " .. btn)
         end
+    elseif msg == "log" or msg == "log clear" then
+        local log = ns.db.log or {}
+        if msg == "log clear" then ns.db.log = {}; ns:Print("log cleared"); return end
+        ns:Print(("log: %d entries (saved in SavedVariables\\Annex.lua at /reload or logout)"):format(#log))
+        for i = max(1, #log - 19), #log do print("  " .. log[i]) end
     elseif msg == "help" then
         ns:Print(L.HELP)
     else

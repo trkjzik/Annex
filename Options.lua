@@ -208,39 +208,40 @@ local function Build()
     body:SetHeight(560)
 
     local y = -4
-    local cView = CheckBox(body, "VIEWPORT", function() return db.viewport end, function(v) db.viewport = v end)
-    cView:SetPoint("TOPLEFT", 18, y)
-    local cHud = CheckBox(body, "HUDMAIN", function() return db.hudMain end, function(v) db.hudMain = v end)
-    cHud:SetPoint("TOPLEFT", 18, y - 26)
+    -- 3D world and HUD on the main monitor, login on one monitor, tooltips and the raid manager
+    -- kept on their own monitor: always on with two monitors, no switches (0.8.1)
     local cBg = CheckBox(body, "BACKGROUND", function() return db.background end, function(v) db.background = v end)
-    cBg:SetPoint("TOPLEFT", 18, y - 52)
+    cBg:SetPoint("TOPLEFT", 18, y)
     local cBtn = CheckBox(body, "CHARBUTTON", function() return db.charButton end, function(v) db.charButton = v end)
-    cBtn:SetPoint("TOPLEFT", 18, y - 78)
-    local cSplit = CheckBox(body, "SPLITWORLD", function() return db.splitInWorld end, function(v) db.splitInWorld = v end)
-    cSplit:SetPoint("TOPLEFT", 18, y - 104)
-    local cTips = CheckBox(body, "FITTIPS", function() return db.fitTooltips end, function(v) db.fitTooltips = v end)
-    cTips:SetPoint("TOPLEFT", 18, y - 130)
-    local cTuck = CheckBox(body, "TUCKSTRAYS", function() return db.tuckStrays end, function(v) db.tuckStrays = v end)
-    cTuck:SetPoint("TOPLEFT", 18, y - 156)
+    cBtn:SetPoint("TOPLEFT", 18, y - 26)
     local cEsc = CheckBox(body, "ESCKEEP", function() return db.escKeep end, function(v) db.escKeep = v end)
-    cEsc:SetPoint("TOPLEFT", 18, y - 182)
+    cEsc:SetPoint("TOPLEFT", 18, y - 52)
 
     -- Windows: monitor + size ----------------------------------------------
-    local h2 = Text(body, fHead, "PANELS"); h2:SetPoint("TOPLEFT", 16, y - 218)
-    local hm = Text(body, fSmall, "MONITOR"); hm:SetPoint("TOPLEFT", 180, y - 220)
-    local hs = Text(body, fSmall, "SCALE"); hs:SetPoint("TOPLEFT", 340, y - 220)
-    local hk = Text(body, fSmall, "KEYCOL"); hk:SetPoint("TOPLEFT", 434, y - 220)
+    local h2 = Text(body, fHead, "PANELS"); h2:SetPoint("TOPLEFT", 16, y - 88)
+    local hm = Text(body, fSmall, "MONITOR"); hm:SetPoint("TOPLEFT", 180, y - 90)
+    local hs = Text(body, fSmall, "SCALE"); hs:SetPoint("TOPLEFT", 340, y - 90)
+    local hk = Text(body, fSmall, "KEYCOL"); hk:SetPoint("TOPLEFT", 434, y - 90)
     for i, p in ipairs(ns.PANELS) do
         local key = p.key
-        local ry = y - 240 - (i - 1) * 23
+        local ry = y - 110 - (i - 1) * 23
         local name = Text(body, fNormal, "P_" .. key)
         name:SetPoint("TOPLEFT", 26, ry - 5)
         -- 1 = main (left to its owner), 2 = second (Annex places it)
+        -- 2 = Annex places it on the second monitor; 1 = the game places it on the main one,
+        -- or Annex keeps it where you dragged it on the main monitor (shown with *)
         local b = Button(body, 120, function()
-            if db.panels[key] then return "|cff66b3ff" .. L.MON_SECOND .. "|r" end
-            return "|cff66ff66" .. L.MON_MAIN .. "|r"
+            if db.panels[key] and ns:MonitorOf(key) == 2 then return "|cff66b3ff" .. L.MON_SECOND .. "|r" end
+            return "|cff66ff66" .. L.MON_MAIN .. (db.panels[key] and " *" or "") .. "|r"
         end, function()
-            db.panels[key] = not db.panels[key]
+            if type(db.mon) ~= "table" then db.mon = {} end
+            if db.panels[key] and ns:MonitorOf(key) == 1 then
+                db.mon[key] = nil                       -- dragged to main -> back to monitor 2
+            elseif db.panels[key] then
+                db.panels[key] = false                  -- monitor 2 -> the game's own place
+            else
+                db.panels[key] = true; db.mon[key] = nil
+            end
             ns:ApplyAll()
         end)
         b:SetPoint("TOPLEFT", 180, ry)
@@ -251,11 +252,11 @@ local function Build()
         pct:SetJustifyH("CENTER")
         OnRefresh(function() pct:SetText(math.floor((db.scale[key] or 1) * 100 + 0.5) .. "%") end)
         local minus = Button(body, 24, function() return "-" end, function()
-            db.scale[key] = math.max(0.4, (db.scale[key] or 1) - 0.05); ns:ApplyAll()
+            db.scale[key] = math.max(0.4, math.floor(((db.scale[key] or 1) - 0.05) * 100 + 0.5) / 100); ns:ApplyAll()
         end)
         minus:SetPoint("RIGHT", pct, "LEFT", -2, 0)
         local plus = Button(body, 24, function() return "+" end, function()
-            db.scale[key] = math.min(1.5, (db.scale[key] or 1) + 0.05); ns:ApplyAll()
+            db.scale[key] = math.min(1.5, math.floor(((db.scale[key] or 1) + 0.05) * 100 + 0.5) / 100); ns:ApplyAll()
         end)
         plus:SetPoint("LEFT", pct, "RIGHT", 2, 0)
         end
@@ -279,7 +280,7 @@ local function Build()
             OnRefresh(function() c:SetChecked(db.keyOpen[tk] and true or false) end)
         end
     end
-    local rowsEnd = y - 240 - #ns.PANELS * 23
+    local rowsEnd = y - 110 - #ns.PANELS * 23
 
     local omNote = Text(body, fSmall)
     omNote:SetPoint("TOPLEFT", 16, rowsEnd - 4)
