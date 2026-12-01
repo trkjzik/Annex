@@ -6,6 +6,12 @@
 - Simpler settings: 3D world and HUD on the main monitor, login on one monitor, tooltips on their own
   monitor and the hidden raid manager part are always on now (no switches). Left: background,
   Monitor 2 button, Esc.
+- Drag a window from the second monitor onto the main one and it stays there: it opens where you left it,
+  on either monitor (settings show `1 - Main *`; the button sends it back to monitor 2).
+- Journal: Annex notes which windows opened and closed, what closed them (Esc, an NPC, CloseAllWindows...),
+  NPC windows, errors, login and logout. `/annex log` shows the last 20 lines, `/annex log clear` empties it;
+  it is saved in `SavedVariables\Annex.lua`.
+- Window sizes step in clean 5 % steps (no 0.6499999 in the saved settings); old unused settings are cleaned up.
 
 ## 0.8.0
 - More windows from the bottom bar: Professions (book), Guild & Communities, Group Finder, Collections -

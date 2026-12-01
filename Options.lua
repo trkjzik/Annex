@@ -228,11 +228,20 @@ local function Build()
         local name = Text(body, fNormal, "P_" .. key)
         name:SetPoint("TOPLEFT", 26, ry - 5)
         -- 1 = main (left to its owner), 2 = second (Annex places it)
+        -- 2 = Annex places it on the second monitor; 1 = the game places it on the main one,
+        -- or Annex keeps it where you dragged it on the main monitor (shown with *)
         local b = Button(body, 120, function()
-            if db.panels[key] then return "|cff66b3ff" .. L.MON_SECOND .. "|r" end
-            return "|cff66ff66" .. L.MON_MAIN .. "|r"
+            if db.panels[key] and ns:MonitorOf(key) == 2 then return "|cff66b3ff" .. L.MON_SECOND .. "|r" end
+            return "|cff66ff66" .. L.MON_MAIN .. (db.panels[key] and " *" or "") .. "|r"
         end, function()
-            db.panels[key] = not db.panels[key]
+            if type(db.mon) ~= "table" then db.mon = {} end
+            if db.panels[key] and ns:MonitorOf(key) == 1 then
+                db.mon[key] = nil                       -- dragged to main -> back to monitor 2
+            elseif db.panels[key] then
+                db.panels[key] = false                  -- monitor 2 -> the game's own place
+            else
+                db.panels[key] = true; db.mon[key] = nil
+            end
             ns:ApplyAll()
         end)
         b:SetPoint("TOPLEFT", 180, ry)
@@ -243,11 +252,11 @@ local function Build()
         pct:SetJustifyH("CENTER")
         OnRefresh(function() pct:SetText(math.floor((db.scale[key] or 1) * 100 + 0.5) .. "%") end)
         local minus = Button(body, 24, function() return "-" end, function()
-            db.scale[key] = math.max(0.4, (db.scale[key] or 1) - 0.05); ns:ApplyAll()
+            db.scale[key] = math.max(0.4, math.floor(((db.scale[key] or 1) - 0.05) * 100 + 0.5) / 100); ns:ApplyAll()
         end)
         minus:SetPoint("RIGHT", pct, "LEFT", -2, 0)
         local plus = Button(body, 24, function() return "+" end, function()
-            db.scale[key] = math.min(1.5, (db.scale[key] or 1) + 0.05); ns:ApplyAll()
+            db.scale[key] = math.min(1.5, math.floor(((db.scale[key] or 1) + 0.05) * 100 + 0.5) / 100); ns:ApplyAll()
         end)
         plus:SetPoint("LEFT", pct, "RIGHT", 2, 0)
         end

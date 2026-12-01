@@ -20,9 +20,23 @@ local floor, abs, max, min = math.floor, math.abs, math.max, math.min
 -- message, the part is listed in /annex, and the rest of Annex keeps working.
 ------------------------------------------------------------------------
 ns.errors = {}
+-- Journal: a short history in AnnexDB.log (saved at /reload and logout) - what opened, what
+-- closed which window and why, errors. Read with /annex log, or from SavedVariables\Annex.lua.
+ns.LOG_MAX = 400
+function ns:Log(fmt, ...)
+    local db = self.db
+    if not db then return end
+    if type(db.log) ~= "table" then db.log = {} end
+    local ok, msg = pcall(string.format, fmt, ...)
+    local log = db.log
+    log[#log + 1] = date("%m-%d %H:%M:%S") .. "  " .. (ok and msg or tostring(fmt))
+    while #log > self.LOG_MAX do table.remove(log, 1) end
+end
+
 function ns:ReportError(part, err)
     if self.errors[part] then return end
     self.errors[part] = tostring(err)
+    self:Log("ERROR %s: %s", tostring(part), tostring(err))
     print("|cff66ccffAnnex|r: " .. (ns.L.ERR_PART or "%s failed"):format(part))
     if ns.RefreshOptions then ns.RefreshOptions() end
 end
@@ -329,20 +343,36 @@ function ns:PlaceAreas()
     self.secGuide.label:SetText(L.GUIDE_SECOND)
 end
 
+-- a window placed by Annex sits on monitor 2 unless you dragged it over to the main one
+function ns:MonitorOf(key)
+    return (self.db.mon and self.db.mon[key] == 1) and 1 or 2
+end
+
 function ns:PlaceHolder(key)
     local h = self.holders[key]
     local p = self.db.pos[key] or self.defaults.pos[key]
+    local area = self:MonitorOf(key) == 1 and self.mainArea or self.secArea
     h:ClearAllPoints()
-    h:SetPoint("TOPLEFT", self.secArea, "TOPLEFT", PxToUnits(p.x, h), -PxToUnits(p.y, h))
+    h:SetPoint("TOPLEFT", area, "TOPLEFT", PxToUnits(p.x, h), -PxToUnits(p.y, h))
     h.txt:SetText(L["P_" .. key])
 end
 
 function ns:SaveHolder(key)
     local h = self.holders[key]
-    local dx = UnitsToPx(h:GetLeft() - self.secArea:GetLeft(), h)
-    local dy = UnitsToPx(self.secArea:GetTop() - h:GetTop(), h)
-    dx = min(max(floor(dx + 0.5), 0), self.sec.w - 40)
-    dy = min(max(floor(dy + 0.5), 0), self.sec.h - 20)
+    -- the monitor under the handle's top-left corner (a bit inside it) is the window's monitor now
+    local px, py = h:GetLeft() + 20, h:GetTop() - 10
+    local ma = self.mainArea
+    local onMain = ma:GetLeft() and px >= ma:GetLeft() and px <= ma:GetRight()
+        and py <= ma:GetTop() and py >= ma:GetBottom()
+    local mon = onMain and 1 or 2
+    local area, size = onMain and ma or self.secArea, onMain and self.main or self.sec
+    local dx = UnitsToPx(h:GetLeft() - area:GetLeft(), h)
+    local dy = UnitsToPx(area:GetTop() - h:GetTop(), h)
+    dx = min(max(floor(dx + 0.5), 0), size.w - 40)
+    dy = min(max(floor(dy + 0.5), 0), size.h - 20)
+    if type(self.db.mon) ~= "table" then self.db.mon = {} end
+    if self:MonitorOf(key) ~= mon then self:Log("move %s to monitor %d", key, mon) end
+    self.db.mon[key] = (mon == 1) and 1 or nil
     self.db.pos[key] = { x = dx, y = dy }
     self:PlaceHolder(key)
     self:Reanchor(key)
@@ -675,11 +705,16 @@ local function HookFrame(f, key, pinned)
     if not f or hookedFrames[f] then return end
     hookedFrames[f] = true
     HS(f, "OnShow", function()
+        ns:Log("show %s", key)
         ns:NoteShow(key)
         ns:Reanchor(key)
         After(0, function() ns:Reanchor(key) end)
     end)
-    HS(f, "OnHide", function() ns:NoteHide(key) end)
+    HS(f, "OnHide", function()
+        local by = (abs((ns.forceStamp or -10) - GetTime()) < 0.1 and ns.forceBy) or "you / its owner"
+        ns:Log("hide %s (by %s)", key, by)
+        ns:NoteHide(key)
+    end)
     if pinned then
         -- the owner (Questie, Edit Mode) re-places this frame often: follow right after
         SafeHook(f, "SetPoint", function()
@@ -734,7 +769,11 @@ function ns:HookGlobals()
     -- Esc / a vendor window closing other windows: remember that it was the game, not you
     for _, fname in ipairs({ "CloseAllWindows", "CloseSpecialWindows", "ToggleGameMenu", "ShowUIPanel" }) do
         if type(_G[fname]) == "function" then
-            SafeHook(fname, function() ns.forceStamp = GetTime() end)
+            SafeHook(fname, function(frame)
+                ns.forceStamp = GetTime()
+                local n = type(frame) == "table" and frame.GetName and frame:GetName()
+                ns.forceBy = fname .. (type(n) == "string" and ("(" .. n .. ")") or "")
+            end)
         end
     end
     self:HookTooltips()
@@ -1529,6 +1568,8 @@ end
 
 function ns:ResetLayout()
     self.db.pos = CopyDefaults(self.defaults.pos, {})
+    self.db.mon = {}
+    self:Log("layout reset")
     self:ApplyAll()
 end
 
@@ -1544,11 +1585,20 @@ ev:RegisterEvent("UI_SCALE_CHANGED")
 ev:RegisterEvent("PLAYER_REGEN_ENABLED")
 ev:RegisterEvent("PLAYER_REGEN_DISABLED")
 ev:RegisterEvent("PLAYER_LOGOUT")
+-- NPC windows, only for the journal (which window closed what)
+local NPC_EVENTS = {}
+for _, e in ipairs({ "GOSSIP_SHOW", "QUEST_DETAIL", "QUEST_GREETING", "QUEST_PROGRESS", "QUEST_COMPLETE",
+                     "MERCHANT_SHOW", "TRAINER_SHOW", "TAXIMAP_OPENED", "BANKFRAME_OPENED", "MAIL_SHOW" }) do
+    if pcall(ev.RegisterEvent, ev, e) then NPC_EVENTS[e] = true end
+end
 ev:SetScript("OnEvent", Safe("events", function(_, event, arg1, arg2)
     if event == "ADDON_LOADED" then
         if arg1 == ADDON then
             AnnexDB = CopyDefaults(ns.defaults, AnnexDB)
             ns.db = AnnexDB
+            -- switches that are gone (always on since 0.8.1) and old leftovers
+            for _, k in ipairs({ "viewport", "hudMain", "splitInWorld", "fitTooltips", "tuckStrays",
+                                 "keepOpen", "openAtLogin" }) do AnnexDB[k] = nil end
             local c = AnnexDB.pos.chat
             if c and c.x == 20 and c.y == 780 then c.x, c.y = 40, 760 end
         elseif ns.ready then
@@ -1567,6 +1617,9 @@ ev:SetScript("OnEvent", Safe("events", function(_, event, arg1, arg2)
             and ("|cffff6666" .. L.SECOND_OFF .. "|r (" .. L.CHAT_OFFHINT .. ")")
             or ("|cff66ff66" .. L.SECOND_ON .. "|r")
         ns:Print(L.LOADED:format(ns.version, state))
+        ns:Log("login: Annex %s, window %sx%s, layout %s, active %s, paused %s, map by %s",
+            ns.version, tostring(ns.physW), tostring(ns.physH), tostring(ns.layoutOK),
+            tostring(ns.active), tostring(ns.db.paused), ns:Skipped("map") and "OpenMap" or "Annex")
         ns.greeted = true
         ns:ChatStatus()
         if ns.db.firstRun then
@@ -1578,6 +1631,7 @@ ev:SetScript("OnEvent", Safe("events", function(_, event, arg1, arg2)
         return
     elseif event == "PLAYER_LOGOUT" then
         ns:OnLogout()
+        ns:Log("exit: %s", tostring(ns.db.lastExit))
     elseif event == "PLAYER_ENTERING_WORLD" then
         if not ns.enteredOnce then
             ns.enteredOnce = true
@@ -1597,6 +1651,8 @@ ev:SetScript("OnEvent", Safe("events", function(_, event, arg1, arg2)
                 ns:ReanchorAll()
             end)
         end
+    elseif NPC_EVENTS[event] then
+        ns:Log("npc: %s", event)
     elseif event == "PLAYER_REGEN_DISABLED" then
         ns:ReleaseEsc()
     elseif event == "PLAYER_REGEN_ENABLED" then
@@ -1653,6 +1709,11 @@ SlashCmdList.ANNEX = Safe("slash", function(msg)
             ns.db.clicks[key] = btn
             ns:Print(key .. " -> " .. btn)
         end
+    elseif msg == "log" or msg == "log clear" then
+        local log = ns.db.log or {}
+        if msg == "log clear" then ns.db.log = {}; ns:Print("log cleared"); return end
+        ns:Print(("log: %d entries (saved in SavedVariables\\Annex.lua at /reload or logout)"):format(#log))
+        for i = max(1, #log - 19), #log do print("  " .. log[i]) end
     elseif msg == "help" then
         ns:Print(L.HELP)
     else
